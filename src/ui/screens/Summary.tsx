@@ -25,7 +25,7 @@ export function SummaryScreen({ state, onNew }: { state: GameState; onNew(): voi
 
   return (
     <main className="start summary">
-      <h1 className="display">{s.outcome === 'won' ? 'Ас удался' : 'Жизнь прожита'}</h1>
+      <h1 className="display">{s.title === 'bai' ? 'Ас удался' : 'Жизнь прожита'}</h1>
       <Ornament className="start-ornament" />
       <p className="lead">{headline}.</p>
       <ul className="summary-lines">

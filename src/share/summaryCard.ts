@@ -13,7 +13,7 @@ function years(n: number): string {
 export function summaryLines(s: Summary): { headline: string; lines: string[] } {
   const who = `${s.heroName} из рода ${ruName(s.heroRu)}`;
   const headline =
-    s.outcome === 'won'
+    s.title === 'bai'
       ? `${who} стал баем за ${years(s.years)}`
       : `${who} прожил ${years(s.age)} и дошёл до титула «${TITLE_KK[s.title]}»`;
   const herd = SPECIES.filter((sp) => s.herd[sp] > 0)
@@ -84,7 +84,7 @@ export async function renderSummaryCard(s: Summary): Promise<Blob> {
   ctx.fillStyle = C.madder;
   ctx.font = '120px Prata, Georgia, serif';
   ctx.textAlign = 'center';
-  ctx.fillText(s.outcome === 'won' ? 'Бай' : TITLE_KK[s.title], W / 2, 270);
+  ctx.fillText(s.title === 'bai' ? 'Бай' : TITLE_KK[s.title], W / 2, 270);
 
   ctx.fillStyle = C.indigo;
   ctx.font = '54px Prata, Georgia, serif';

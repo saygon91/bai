@@ -1,4 +1,7 @@
 import { MSG, MSG2, HIGHLIGHTS } from '../content/messages';
+import { originById, type OriginId } from '../content/origins';
+import { retire } from './life';
+import { checkMilestones } from './milestones';
 import { RUS } from '../content/rus';
 import { applyAction, listActions } from './actions';
 import { marry } from './courtship';
@@ -25,7 +28,8 @@ export const availableActions = listActions;
 /** Где бай Есім стоит в начале партии. */
 const START_REGIONS = ['shauildir', 'arys', 'temirlan', 'bugun'].filter((id) => regionById(id).passable);
 
-export function newGame(p: { seed: number; heroName: string; heroRu: string }): GameState {
+export function newGame(p: { seed: number; heroName: string; heroRu: string; origin?: OriginId; knowledge?: string[] }): GameState {
+  const origin = originById(p.origin ?? 'orphan');
   const seed = seedFrom(p.seed);
   const rng = createRng(seed);
   const motherRu = rng.pick(RUS.filter((r) => r.id !== p.heroRu)).id;
@@ -36,16 +40,16 @@ export function newGame(p: { seed: number; heroName: string; heroRu: string }): 
     turn: 0,
     year: 0,
     season: 'spring',
-    phase: 'malai',
+    phase: origin.start.phase,
     heroRu: p.heroRu,
     people: {
       p1: { id: 'p1', name: p.heroName, sex: 'm', birthYear: -HERO_START_AGE, alive: true, deathTurn: null, ru: p.heroRu, traits: [], role: 'hero' },
       p2: { id: 'p2', name: rng.pick(FEMALE_NAMES), sex: 'f', birthYear: -55, alive: true, deathTurn: null, ru: motherRu, traits: [], role: 'mother' },
     },
     nextId: 3,
-    herd: { sheep: 1, horse: 0, camel: 0, cow: 0 },
+    herd: { ...origin.start.herd },
     stock: { hay: 0, food: 0, wool: 0, felt: 0 },
-    bedel: 10,
+    bedel: origin.start.bedel,
     yurt: 0,
     qystau: 0,
     decor: 0,
@@ -53,7 +57,7 @@ export function newGame(p: { seed: number; heroName: string; heroRu: string }): 
     actionsLeft: 0,
     // в первый год жұта не бывает: игрок ещё ничего не успел
     weather: rollYearWeather(rng, 'zhut'),
-    malai: { seasonsServed: 0, favor: 0 },
+    malai: origin.start.phase === 'malai' ? { seasonsServed: 0, favor: 0 } : null,
     courtship: null,
     pending: [],
     cardCooldown: {},
@@ -68,7 +72,7 @@ export function newGame(p: { seed: number; heroName: string; heroRu: string }): 
     masterRegion: '',
     revealed: [],
     scouted: [],
-    knowledge: [],
+    knowledge: [...new Set([...(p.knowledge ?? []), ...(origin.start.knowledge ?? [])])],
     wells: [],
     zhutRegions: [],
     wolves: [],
@@ -76,11 +80,13 @@ export function newGame(p: { seed: number; heroName: string; heroRu: string }): 
     dogs: 0,
     berkutchi: false,
     lastReport: null,
+    origin: origin.id,
+    milestones: [],
   };
   const start = rng.pick(START_REGIONS);
   s = revealAround({ ...s, regionId: start, masterRegion: start, scouted: [start] }, start);
   s = spawnAnimals(s, rng);
-  s = addLog(s, MSG2.intro);
+  s = addLog(s, origin.id === 'orphan' ? MSG2.intro : origin.text);
   s = drawEvents(beginSeason(s, rng), rng);
   return { ...s, rng: rng.state };
 }
@@ -113,11 +119,14 @@ export function dispatch(state: GameState, cmd: Command): GameState {
       next = holdFeast(state, cmd.scale, rng);
       next = { ...next, actionsLeft: next.actionsLeft - 1 };
       break;
+    case 'retire':
+      next = retire(state);
+      break;
     case 'endSeason':
       next = endSeason(state, rng);
       break;
   }
-  return { ...next, rng: rng.state };
+  return checkMilestones(state, { ...next, rng: rng.state });
 }
 
 export interface Summary {

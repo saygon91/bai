@@ -45,8 +45,6 @@ export function holdFeast(state: GameState, scale: FeastScale, rng: Rng): GameSt
       {
         ...paid,
         bedel: Math.min(100, paid.bedel + FEAST_WIN_BEDEL[scale]),
-        phase: 'ended',
-        outcome: 'won',
         flags: { ...paid.flags, [`feast:${scale}`]: true },
       },
       MSG2.feastWon,

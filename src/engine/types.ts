@@ -1,3 +1,4 @@
+import type { OriginId } from '../content/origins';
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 export type Species = 'sheep' | 'horse' | 'camel' | 'cow';
 export type Herd = Record<Species, number>;
@@ -69,7 +70,7 @@ export interface LogEntry {
   text: string;
 }
 
-export type Outcome = 'won' | 'old_age';
+export type Outcome = 'ruin' | 'old_age' | 'retired';
 
 export interface GameState {
   version: 2;
@@ -127,6 +128,8 @@ export interface GameState {
   dogs: 0 | 1 | 2 | 3;
   berkutchi: boolean;
   lastReport: SeasonReport | null;
+  origin: OriginId;
+  milestones: string[];
 }
 
 export interface SeasonReport {
@@ -203,6 +206,7 @@ export type Command =
   | { type: 'marry'; brideId: string }
   | { type: 'resolveEvent'; choiceIndex: number }
   | { type: 'holdFeast'; scale: FeastScale }
+  | { type: 'retire' }
   | { type: 'endSeason' };
 
 export class GameError extends Error {}

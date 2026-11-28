@@ -1,4 +1,4 @@
-import { MSG } from '../content/messages';
+import { LIFE_MSG, MSG } from '../content/messages';
 import {
   DECOR_BEDEL,
   DECOR_BEDEL_CRAFT,
@@ -333,6 +333,9 @@ export function applyAction(state: GameState, id: ActionId, params: unknown, rng
 export function checkRuin(state: GameState): GameState {
   if (state.phase !== 'own') return state;
   if (herdValue(state.herd) >= RUIN_PER_PERSON * livingFamily(state).length) return state;
+  if (state.stats.ruins >= 1) {
+    return addLog({ ...state, phase: 'ended', outcome: 'ruin', pending: [], stats: { ...state.stats, ruins: state.stats.ruins + 1 } }, LIFE_MSG.ruinEnd);
+  }
   return addLog(
     {
       ...state,

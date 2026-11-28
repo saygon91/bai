@@ -16,27 +16,26 @@ export interface CloudStorageLike {
 }
 
 const LOCAL_KEY = 'bai_save';
-const META_KEY = 'bai_meta';
 
-export function localStore(): SaveStore {
+export function localStore(key = LOCAL_KEY): SaveStore {
   return {
     async load() {
       try {
-        return localStorage.getItem(LOCAL_KEY);
+        return localStorage.getItem(key);
       } catch {
         return null;
       }
     },
     async save(raw) {
       try {
-        localStorage.setItem(LOCAL_KEY, raw);
+        localStorage.setItem(key, raw);
       } catch {
         /* хранилище недоступно — играем без сохранения */
       }
     },
     async clear() {
       try {
-        localStorage.removeItem(LOCAL_KEY);
+        localStorage.removeItem(key);
       } catch {
         /* нечего чистить */
       }
@@ -49,14 +48,15 @@ interface Meta {
   slot: Slot;
   parts: number;
 }
-const partKeys = (m: Meta) => Array.from({ length: m.parts }, (_, i) => `bai_${m.slot}${i}`);
 
 /**
  * Облако Telegram: значения до 4096 символов, поэтому сохранение режется на части.
  * Пишем в свободный слот, затем meta, и только потом удаляем прошлый слот —
  * сбой посреди записи оставляет прошлое целое сохранение.
  */
-export function telegramStore(cloud: CloudStorageLike, timeoutMs = 3000): SaveStore {
+export function telegramStore(cloud: CloudStorageLike, timeoutMs = 3000, prefix = 'bai'): SaveStore {
+  const META_KEY = `${prefix}_meta`;
+  const partKeys = (m: Meta) => Array.from({ length: m.parts }, (_, i) => `${prefix}_${m.slot}${i}`);
   const call = <T>(fn: (cb: Cb<T>) => void): Promise<T> =>
     new Promise((resolve, reject) => {
       const t = setTimeout(() => reject(new Error('CloudStorage не ответил')), timeoutMs);
@@ -112,8 +112,9 @@ export function telegramStore(cloud: CloudStorageLike, timeoutMs = 3000): SaveSt
 }
 
 /** Пишет в localStorage и, внутри Telegram, в облако (по очереди); читает запись, сделанную позже. */
-export function createStore(cloud: CloudStorageLike | null = getTelegram()?.CloudStorage ?? null): SaveStore {
-  const stores = [localStore(), ...(cloud ? [telegramStore(cloud)] : [])];
+/** ns: 'save' — партия, 'legacy' — наследие (отдельные ключи). */
+export function createStore(cloud: CloudStorageLike | null = getTelegram()?.CloudStorage ?? null, ns: 'save' | 'legacy' = 'save'): SaveStore {
+  const stores = ns === 'save' ? [localStore(), ...(cloud ? [telegramStore(cloud)] : [])] : [localStore('bai_legacy'), ...(cloud ? [telegramStore(cloud, 3000, 'bai_legacy') ] : [])];
   let queue: Promise<unknown> = Promise.resolve();
   return {
     async load() {

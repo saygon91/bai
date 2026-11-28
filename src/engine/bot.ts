@@ -130,7 +130,7 @@ export function runSimulation(p: { runs: number; seed: number }): SimResult {
       const bad = invariants(s);
       if (bad && violations.length < 10) violations.push(`run ${r} turn ${s.turn}: ${bad}`);
     }
-    if (s.outcome === 'won') wins.push(s.turn);
+    if (s.milestones.includes('as')) wins.push(s.turn);
     if (s.outcome === 'old_age') oldAge++;
     malai.push(s.stats.malaiSeasons);
     zhut += s.stats.zhutCount;

@@ -41,7 +41,7 @@ test('пока есть событие, кроме resolveEvent ничего н�
 });
 
 test('после outcome любые команды отклоняются', () => {
-  const s = makeState({ outcome: 'won', phase: 'ended' });
+  const s = makeState({ outcome: 'retired', phase: 'ended' });
   expect(() => dispatch(s, { type: 'endSeason' })).toThrow(GameError);
 });
 
@@ -77,7 +77,8 @@ test('женитьба через dispatch пишет журнал', () => {
     courtship: [{ id: 'b', name: 'Айша', ru: 'naiman', traits: [], price: 50, allowed: true }],
   });
   const n = dispatch(s, { type: 'marry', brideId: 'b' });
-  expect(n.log.at(-1)!.text).toMatch(/Айша/);
+  expect(n.log.slice(-3).some((l) => /Айша/.test(l.text))).toBe(true);
+  expect(n.milestones).toContain('married');
 });
 
 test('в 70 лет партия заканчивается старостью', () => {

@@ -7,6 +7,7 @@ import { hasRegion, regionById, stepsBetween, within } from './map';
 import type { Rng } from './rng';
 import { GameError, type GameState, type HiddenRegion } from './types';
 import { SCOUT_MSG } from '../content/messages';
+import { originById } from '../content/origins';
 
 const uniq = (xs: string[]) => [...new Set(xs)];
 
@@ -73,7 +74,8 @@ export function digWell(state: GameState, rng: Rng): GameState {
   if (reason) throw new GameError(reason);
   const id = state.regionId;
   const paid: GameState = { ...state, herd: payInHeads(state.herd, DIG_COST) };
-  if (!rng.chance(state.world.regions[id].groundwater)) return addLog(paid, SCOUT_MSG.wellDry);
+  const chance = Math.min(0.95, state.world.regions[id].groundwater + (originById(state.origin).start.wellBonus ?? 0));
+  if (!rng.chance(chance)) return addLog(paid, SCOUT_MSG.wellDry);
   return addLog(
     {
       ...paid,

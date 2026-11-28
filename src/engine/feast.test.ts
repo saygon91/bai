@@ -58,14 +58,15 @@ test('неудачный ас: бедел −15, скот потрачен, по
   expect(canHoldFeast({ ...rich, turn: 44 }).ok).toBe(true);
 });
 
-test('удачный ас бая завершает партию победой', () => {
+test('удачный ас — веха и бедел, жизнь продолжается', () => {
   let won: GameState | null = null;
   for (let seed = 1; seed < 200 && !won; seed++) {
-    const n = holdFeast(ready({ bedel: 90 }), 'modest', createRng(seed));
-    if (n.outcome) won = n;
+    const n = holdFeast(ready({ bedel: 80 }), 'modest', createRng(seed));
+    if (n.flags['feast:modest']) won = n;
   }
-  expect(won!.outcome).toBe('won');
-  expect(won!.phase).toBe('ended');
+  expect(won!.outcome).toBeNull();
+  expect(won!.phase).toBe('own');
+  expect(won!.bedel).toBe(85);
 });
 
 test('малай ас не даёт', () => {

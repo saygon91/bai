@@ -53,6 +53,8 @@ export function makeState(patch: Partial<GameState> = {}): GameState {
     dogs: 0,
     berkutchi: false,
     lastReport: null,
+    origin: 'orphan',
+    milestones: [],
   };
   return { ...base, ...patch };
 }

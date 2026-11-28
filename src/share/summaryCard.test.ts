@@ -6,7 +6,7 @@ const base: Summary = {
   heroName: 'Асан',
   heroRu: 'argyn',
   title: 'bai',
-  outcome: 'won',
+  outcome: 'retired',
   years: 27,
   age: 43,
   generations: 1,
