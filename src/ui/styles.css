@@ -210,3 +210,7 @@ small { font-size: 0.82em; }
 .summary .lead { text-align: center; font-family: var(--display); font-size: 22px; }
 .summary-lines { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
 .summary-card { width: 100%; border-radius: var(--radius); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15); }
+
+/* ——— карта ——— */
+.map-host { position: relative; width: 100%; height: min(70dvh, 640px); touch-action: none; border-radius: var(--radius); overflow: hidden; background: #f3ecdd; }
+.map-host canvas { display: block; }
