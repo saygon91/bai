@@ -10,7 +10,7 @@ export const EVENTS: EventCard[] = [
     id: 'malai-wolves',
     title: 'Волки у байской отары',
     text: 'Ночью собаки зашлись лаем. В темноте у отары бая Есіма мелькают серые тени.',
-    when: { phases: ['malai'], seasons: ['autumn', 'winter'] },
+    when: { phases: ['malai'], seasons: ['autumn', 'winter'], nearWolves: true },
     weight: 3,
     choices: [
       {
@@ -142,8 +142,8 @@ export const EVENTS: EventCard[] = [
     id: 'wolves-camp',
     title: 'Волки у стоянки',
     text: 'Третью ночь подряд вокруг стада ходит волчья стая.',
-    when: { phases: ['own'], seasons: ['spring', 'summer', 'autumn'] },
-    weight: 3,
+    when: { phases: ['own'], seasons: ['spring', 'summer', 'autumn'], nearWolves: true },
+    weight: 4,
     choices: [
       { label: 'Выставить ночной караул', result: 'Не спали до рассвета, но отогнали стаю. Потеряли пару слабых.', effects: [{ type: 'herdPct', species: 'sheep', pct: -0.02 }] },
       { label: 'Собрать соседей на облаву', result: 'Облава удалась, вожака взяли. Соседи запомнили, кто их созвал.', effects: [{ type: 'herdPct', species: 'sheep', pct: -0.02 }, { type: 'bedel', delta: 2 }] },
@@ -180,7 +180,7 @@ export const EVENTS: EventCard[] = [
     id: 'water-dispute',
     title: 'Спор у водопоя',
     text: 'Соседний аул пригнал скот к вашему колодцу и не собирается уходить.',
-    when: { phases: ['own'], seasons: ['summer'], minValue: 50 },
+    when: { phases: ['own'], seasons: ['summer'], minValue: 50, atRiver: true },
     weight: 2,
     choices: [
       { label: 'Уступить', result: 'Соседи напоили скот первыми. Говорят, вы мягкий человек.', effects: [{ type: 'bedel', delta: -2 }] },
@@ -286,7 +286,7 @@ export const EVENTS: EventCard[] = [
     id: 'theft',
     title: 'Кража из загона',
     text: 'Утром загон открыт, следы копыт уходят к реке.',
-    when: { phases: ['own'], minValue: 50 },
+    when: { phases: ['own'], minValue: 50, nearWolves: false },
     weight: 2,
     choices: [
       {
@@ -325,7 +325,7 @@ export const EVENTS: EventCard[] = [
     id: 'steppe-fire',
     title: 'Степной пожар',
     text: 'На горизонте дым. Сухая трава горит и ветер гонит огонь к стоянкам.',
-    when: { phases: ['own'], seasons: ['summer', 'autumn'] },
+    when: { phases: ['own'], seasons: ['summer', 'autumn'], terrain: ['steppe', 'foothill'] },
     weight: 1,
     choices: [
       { label: 'Тушить всем аулом', result: 'Опахали огонь и отстояли соседские стога. Часть своего сена сгорела.', effects: [{ type: 'stock', key: 'hay', delta: -20 }, { type: 'bedel', delta: 3 }] },
@@ -336,7 +336,7 @@ export const EVENTS: EventCard[] = [
     id: 'blizzard-own',
     title: 'Буран у зимовья',
     text: 'Ветер сбивает с ног. Овцы жмутся друг к другу у стены қора.',
-    when: { phases: ['own'], seasons: ['winter'] },
+    when: { phases: ['own'], seasons: ['winter'], terrain: ['steppe', 'foothill', 'saltflat'] },
     weight: 3,
     choices: [
       { label: 'Загнать всех в қора', result: 'Тесно, но тепло. Потеряли немного.', effects: [{ type: 'herdPct', species: 'sheep', pct: -0.02 }] },
@@ -459,8 +459,8 @@ export const EVENTS: EventCard[] = [
     id: 'spring-thaw',
     title: 'Половодье',
     text: 'Река вышла из берегов. Нижние пастбища под водой.',
-    when: { phases: ['own'], seasons: ['spring'] },
-    weight: 2,
+    when: { phases: ['own'], seasons: ['spring'], atRiver: true },
+    weight: 3,
     choices: [
       { label: 'Сразу уводить скот наверх', result: 'Успели. Только промокли до костей.', effects: [] },
       {

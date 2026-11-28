@@ -1,4 +1,7 @@
 import { EVENTS } from '../content/events';
+import type { Terrain } from '../content/map';
+import { wolfPressure } from './animals';
+import { regionById } from './map';
 import { addHerd, herdValue } from './herd';
 import { addLog } from './log';
 import { heroAge, mother, wife } from './people';
@@ -18,6 +21,11 @@ export interface Condition {
   motherAlive?: boolean;
   flags?: string[];
   notFlags?: string[];
+  /** стая волков в области аула или по соседству */
+  nearWolves?: boolean;
+  /** аул стоит у реки */
+  atRiver?: boolean;
+  terrain?: Terrain[];
 }
 
 export type Effect =
@@ -67,6 +75,9 @@ function matches(state: GameState, c: Condition): boolean {
   if (c.motherAlive !== undefined && mother(state).alive !== c.motherAlive) return false;
   if (c.flags && !c.flags.every((f) => state.flags[f])) return false;
   if (c.notFlags && c.notFlags.some((f) => state.flags[f])) return false;
+  if (c.nearWolves !== undefined && (wolfPressure({ ...state, dogs: 0 }, state.regionId) > 0) !== c.nearWolves) return false;
+  if (c.atRiver !== undefined && (state.world.regions[state.regionId]?.water === 'river') !== c.atRiver) return false;
+  if (c.terrain && !c.terrain.includes(regionById(state.regionId).terrain)) return false;
   return true;
 }
 

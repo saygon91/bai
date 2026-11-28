@@ -22,7 +22,7 @@ test('chunk/unchunk большого состояния без потерь, к�
   expect(chunk('')).toEqual(['']);
 });
 
-const wrap = (state: unknown) => JSON.stringify({ v: 1, savedAt: 1, state });
+const wrap = (state: unknown) => JSON.stringify({ v: 2, savedAt: 1, state });
 const good = () => newGame({ seed: 4, heroName: 'А', heroRu: 'argyn' });
 
 test('сохранение без героя или матери отвергается', () => {
@@ -48,4 +48,18 @@ test('неизвестные карточки и области выбрасыв
   expect(r.qystauRegion).toBeNull();
   expect(r.revealed).toContain('arys');
   expect(() => dispatch(r, { type: 'endSeason' })).not.toThrow();
+});
+
+test('сохранение формата v1 (этап 1) не загружается', () => {
+  const s = good();
+  expect(deserialize(JSON.stringify({ v: 1, savedAt: 1, state: { ...s, version: 1 } }))).toBeNull();
+});
+
+test('roundtrip v2 сохраняет мир, туман и зверей', () => {
+  const s = good();
+  const r = deserialize(serialize(s))!;
+  expect(r.world).toEqual(s.world);
+  expect(r.revealed).toEqual(s.revealed);
+  expect(r.wolves).toEqual(s.wolves);
+  expect(JSON.parse(serialize(s)).v).toBe(2);
 });

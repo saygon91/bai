@@ -30,7 +30,7 @@ export function newGame(p: { seed: number; heroName: string; heroRu: string }): 
   const rng = createRng(seed);
   const motherRu = rng.pick(RUS.filter((r) => r.id !== p.heroRu)).id;
   let s: GameState = {
-    version: 1,
+    version: 2,
     seed,
     rng: 0,
     turn: 0,
@@ -75,6 +75,7 @@ export function newGame(p: { seed: number; heroName: string; heroRu: string }): 
     saiga: null,
     dogs: 0,
     berkutchi: false,
+    lastReport: null,
   };
   const start = rng.pick(START_REGIONS);
   s = revealAround({ ...s, regionId: start, masterRegion: start, scouted: [start] }, start);

@@ -72,7 +72,7 @@ export interface LogEntry {
 export type Outcome = 'won' | 'old_age';
 
 export interface GameState {
-  version: 1;
+  version: 2;
   seed: number;
   rng: number;
   turn: number;
@@ -126,6 +126,18 @@ export interface GameState {
   saiga: { regionId: string; size: number } | null;
   dogs: 0 | 1 | 2 | 3;
   berkutchi: boolean;
+  lastReport: SeasonReport | null;
+}
+
+export interface SeasonReport {
+  births: Partial<Herd>;
+  /** волки, нехватка пастухов, перевыпас */
+  wolves: Partial<Herd>;
+  cold: Partial<Herd>;
+  hunger: Partial<Herd>;
+  /** плата малаю и наёмным пастухам */
+  wages: Partial<Herd>;
+  other: string[];
 }
 
 export interface WolfPack {

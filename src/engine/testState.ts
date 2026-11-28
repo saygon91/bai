@@ -8,7 +8,7 @@ const testWorld = () => (cachedWorld ??= generateWorld(1));
 /** Минимальное валидное состояние для тестов: герою 16, жива мать, своё хозяйство, весна. */
 export function makeState(patch: Partial<GameState> = {}): GameState {
   const base: GameState = {
-    version: 1,
+    version: 2,
     seed: 1,
     rng: 1,
     turn: 0,
@@ -52,6 +52,7 @@ export function makeState(patch: Partial<GameState> = {}): GameState {
     saiga: null,
     dogs: 0,
     berkutchi: false,
+    lastReport: null,
   };
   return { ...base, ...patch };
 }

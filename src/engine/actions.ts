@@ -83,7 +83,7 @@ const DEFS: ActionDef[] = [
   {
     id: 'trade',
     phase: 'own',
-    seasons: WARM,
+    seasons: ALL,
     check(state, params) {
       if (herdValue(state.herd) === 0) return 'Нечего менять';
       if (!params) return null;
@@ -111,7 +111,7 @@ const DEFS: ActionDef[] = [
   {
     id: 'makeFelt',
     phase: 'own',
-    seasons: ['summer', 'autumn'],
+    seasons: ['summer', 'autumn', 'winter'],
     check: (state) => (state.stock.wool < 1 ? 'Нет шерсти' : null),
     apply(state) {
       let n = FELT_PER_ACTION * (craftswoman(state) ? 2 : 1);
@@ -191,7 +191,7 @@ const DEFS: ActionDef[] = [
   {
     id: 'startCourtship',
     phase: 'own',
-    seasons: WARM,
+    seasons: ALL,
     check(state) {
       if (state.courtship) return 'Сваты уже вернулись — выбирайте невесту';
       const c = canStartCourtship(state);

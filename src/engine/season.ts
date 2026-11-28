@@ -16,7 +16,7 @@ import { addHerd, herdCapacity, herdersAvailable, herdValue, seasonLosses, sprin
 import { addLog } from './log';
 import { heroAge, livingFamily, mother, motherDiesThisYear, rollBirth } from './people';
 import type { Rng } from './rng';
-import type { GameState, Season } from './types';
+import { SPECIES, type GameState, type Herd, type Season, type SeasonReport } from './types';
 import { hayNeeded, omenFor, rollYearWeather, winterLosses } from './weather';
 import { grassNow, regionSeverity, rollZhutRegions } from './climate';
 import { masterMove, winterSetup } from './migration';
@@ -28,17 +28,30 @@ function shear(state: GameState, rng: Rng): GameState {
   return { ...state, stock: { ...state.stock, wool: state.stock.wool + stochasticRound(state.herd.sheep * WOOL_PER_SHEEP, rng) } };
 }
 
-function grazing(state: GameState, rng: Rng): GameState {
+function grassFactorHere(state: GameState): number {
   const value = herdValue(state.herd);
   // малай пасёт своих при байском стаде — трава на него не в счёт; зимой стадо кормится сеном
-  const g = state.season === 'winter' || state.phase === 'malai' || value === 0 ? 1 : Math.min(1, grassNow(state, state.regionId) / value);
+  if (state.season === 'winter' || state.phase === 'malai' || value === 0) return 1;
+  return Math.min(1, grassNow(state, state.regionId) / value);
+}
+
+/** Потери на пастбище: волки, нехватка пастухов, перевыпас. */
+function grazingLosses(state: GameState, rng: Rng): GameState {
+  const value = herdValue(state.herd);
   const understaffed = state.phase === 'malai' || value === 0 ? 0 : Math.max(0, 1 - herdCapacity(herdersAvailable(state)) / value);
-  let s: GameState = {
-    ...state,
-    herd: addHerd(state.herd, seasonLosses(state.herd, rng, { wolves: wolfPressure(state, state.regionId), understaffed, overgrazed: g < 1 })),
-  };
-  if (state.season === 'spring') s = { ...s, herd: addHerd(s.herd, springBirths(s.herd, rng, g)) };
-  return s;
+  const p = { wolves: wolfPressure(state, state.regionId), understaffed, overgrazed: grassFactorHere(state) < 1 };
+  return { ...state, herd: addHerd(state.herd, seasonLosses(state.herd, rng, p)) };
+}
+
+function births(state: GameState, rng: Rng): GameState {
+  if (state.season !== 'spring') return state;
+  return { ...state, herd: addHerd(state.herd, springBirths(state.herd, rng, grassFactorHere(state))) };
+}
+
+function diff(a: Herd, b: Herd): Partial<Herd> {
+  const out: Partial<Herd> = {};
+  for (const sp of SPECIES) if (b[sp] !== a[sp]) out[sp] = b[sp] - a[sp];
+  return out;
 }
 
 function autumn(state: GameState, rng: Rng): GameState {
@@ -55,16 +68,21 @@ function autumn(state: GameState, rng: Rng): GameState {
   return { ...s, weather: { ...s.weather, omenId: omenFor(s.weather, rng) } };
 }
 
-function winter(state: GameState, rng: Rng): GameState {
+function winterCold(state: GameState, rng: Rng): GameState {
   let s = state;
   const malai = s.phase === 'malai';
   const { hay, qystau } = winterSetup(s);
   const severity = regionSeverity(s, s.regionId);
   const losses = winterLosses(s.herd, { severity, hay, qystau }, rng);
   s = { ...s, herd: addHerd(s.herd, losses) };
+  if (hay > 0 && !malai) s = { ...s, stock: { ...s.stock, hay: Math.max(0, s.stock.hay - hayNeeded(state.herd)) } };
   if (severity === 'zhut') s = addLog({ ...s, stats: { ...s.stats, zhutCount: s.stats.zhutCount + 1 } }, MSG2.zhut);
-  if (!malai) {
-    if (hay > 0) s = { ...s, stock: { ...s.stock, hay: Math.max(0, s.stock.hay - hayNeeded(state.herd)) } };
+  return s;
+}
+
+function winterFood(state: GameState): GameState {
+  let s = state;
+  if (s.phase === 'own') {
     const need = FOOD_PER_PERSON * livingFamily(s).length;
     if (s.stock.food >= need) {
       s = { ...s, stock: { ...s.stock, food: s.stock.food - need } };
@@ -74,7 +92,7 @@ function winter(state: GameState, rng: Rng): GameState {
       if (shortage > 0) s = addLog({ ...s, herd: payInHeads(s.herd, shortage) }, MSG2.hunger);
     }
   }
-  return checkRuin(s);
+  return s;
 }
 
 function newYear(state: GameState, rng: Rng): GameState {
@@ -95,10 +113,26 @@ export function beginSeason(state: GameState, rng: Rng): GameState {
 }
 
 export function endSeason(state: GameState, rng: Rng): GameState {
-  let s = grazing(state, rng);
+  const report: SeasonReport = { births: {}, wolves: {}, cold: {}, hunger: {}, wages: {}, other: [] };
+  let s = grazingLosses(state, rng);
+  report.wolves = diff(state.herd, s.herd);
+  let h = s.herd;
+  s = births(s, rng);
+  report.births = diff(h, s.herd);
   if (s.season === 'spring') s = shear(s, rng);
-  if (s.season === 'autumn') s = autumn(s, rng);
-  if (s.season === 'winter') s = winter(s, rng);
+  if (s.season === 'autumn') {
+    h = s.herd;
+    s = autumn(s, rng);
+    report.wages = diff(h, s.herd);
+  }
+  if (s.season === 'winter') {
+    h = s.herd;
+    s = winterCold(s, rng);
+    report.cold = diff(h, s.herd);
+    h = s.herd;
+    s = checkRuin(winterFood(s));
+    report.hunger = diff(h, s.herd);
+  }
   if (s.phase === 'malai' && s.malai && state.phase === 'malai') {
     s = { ...s, malai: { ...s.malai, seasonsServed: s.malai.seasonsServed + 1 }, stats: { ...s.stats, malaiSeasons: s.stats.malaiSeasons + 1 } };
   }
@@ -107,6 +141,8 @@ export function endSeason(state: GameState, rng: Rng): GameState {
   if (s.season === 'spring') s = { ...newYear(s, rng), zhutRegions: [] };
   if (s.season === 'winter') s = { ...s, zhutRegions: rollZhutRegions(s, rng) };
   s = { ...s, stats: { ...s.stats, peakValue: Math.max(s.stats.peakValue, herdValue(s.herd)) } };
+  report.other = s.log.filter((l) => !state.log.includes(l)).map((l) => l.text);
+  s = { ...s, lastReport: report };
   if (heroAge(s) >= HERO_END_AGE) return addLog({ ...s, phase: 'ended', outcome: 'old_age', pending: [] }, MSG2.oldAge);
   return drawEvents(beginSeason(s, rng), rng);
 }

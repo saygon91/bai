@@ -2,7 +2,7 @@ import { EVENTS } from '../content/events';
 import { hasRegion, regionById } from '../engine/map';
 import { SEASONS, SPECIES, type GameState } from '../engine/types';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 /** savedAt — когда записано (мс); по нему выбирается более свежее из localStorage и облака. */
 export function serialize(state: GameState, savedAt = Date.now()): string {
@@ -23,7 +23,7 @@ const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object
 
 function looksLikeState(s: unknown): s is GameState {
   if (!isObj(s)) return false;
-  if (s.version !== 1 || typeof s.rng !== 'number' || typeof s.turn !== 'number' || typeof s.year !== 'number') return false;
+  if (s.version !== 2 || typeof s.rng !== 'number' || typeof s.turn !== 'number' || typeof s.year !== 'number') return false;
   if (!isObj(s.herd) || !SPECIES.every((sp) => Number.isInteger((s.herd as Record<string, unknown>)[sp]))) return false;
   if (!isObj(s.people) || !isObj(s.stock) || !Array.isArray(s.pending) || !Array.isArray(s.log)) return false;
   if (!SEASONS.includes(s.season as never) || !['malai', 'own', 'ended'].includes(s.phase as string)) return false;
