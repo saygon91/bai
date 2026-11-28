@@ -201,3 +201,12 @@ small { font-size: 0.82em; }
   .topbar-stats { grid-template-columns: 1fr 1fr; }
   .herd { grid-template-columns: 1fr; }
 }
+
+/* ——— ас и итог ——— */
+.feast { border-color: var(--madder); }
+.feast-scales { display: grid; gap: 8px; margin: 10px 0; }
+.feast-scales .pasture p { margin: 0; }
+.summary h1 { font-size: 44px; color: var(--madder); text-align: center; margin: 0; }
+.summary .lead { text-align: center; font-family: var(--display); font-size: 22px; }
+.summary-lines { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.summary-card { width: 100%; border-radius: var(--radius); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15); }

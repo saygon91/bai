@@ -14,7 +14,8 @@ export function Start({ saved, onStart, onResume }: { saved: GameState | null; o
   const [name, setName] = useState(() => MALE_NAMES[Math.floor(Math.random() * MALE_NAMES.length)]);
   const [ru, setRu] = useState('argyn');
   const [confirming, setConfirming] = useState(false);
-  const start = () => (saved && !confirming ? setConfirming(true) : onStart({ heroName: name.trim() || 'Асан', heroRu: ru }));
+  const live = saved && !saved.outcome;
+  const start = () => (live && !confirming ? setConfirming(true) : onStart({ heroName: name.trim() || 'Асан', heroRu: ru }));
 
   return (
     <main className="start">
@@ -62,7 +63,7 @@ export function Start({ saved, onStart, onResume }: { saved: GameState | null; o
           </select>
         </label>
         {confirming && <p className="warn">Начать заново? Текущая партия пропадёт.</p>}
-        <button type="submit" className={saved ? 'btn wide' : 'btn primary wide'}>
+        <button type="submit" className={live ? 'btn wide' : 'btn primary wide'}>
           {confirming ? 'Да, начать новую партию' : 'Новая партия'}
         </button>
       </form>

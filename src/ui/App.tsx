@@ -5,6 +5,8 @@ import { Aul } from './screens/Aul';
 import { Nomad } from './screens/Nomad';
 import { Family } from './screens/Family';
 import { Deeds } from './screens/Deeds';
+import { FeastPanel } from './screens/Feast';
+import { SummaryScreen } from './screens/Summary';
 import { TabBar, type Tab } from './TabBar';
 import { TopBar } from './TopBar';
 import { useGame } from './useGame';
@@ -28,10 +30,13 @@ export function App() {
     if (state && state.phase === 'own' && !state.pastureId && state.pending.length === 0) setTab('nomad');
   }, [state?.turn, state?.phase, state?.pending.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => window.scrollTo(0, 0), [tab]);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [tab]);
 
   if (game.loading) return <main className="loading">…</main>;
   if (!state) return <Start saved={game.savedGame} onStart={game.startNew} onResume={game.resume} />;
+  if (state.outcome) return <SummaryScreen state={state} onNew={game.toMenu} />;
 
   return (
     <div className="app">
@@ -40,7 +45,7 @@ export function App() {
         {tab === 'aul' && <Aul state={state} />}
         {tab === 'nomad' && <Nomad state={state} send={game.send} />}
         {tab === 'family' && <Family state={state} send={game.send} />}
-        {tab === 'deeds' && <Deeds state={state} send={game.send} />}
+        {tab === 'deeds' && <Deeds state={state} send={game.send} extra={<FeastPanel state={state} send={game.send} />} />}
       </main>
       <TabBar tab={tab} onTab={setTab} badges={{ nomad: state.phase === 'own' && !state.pastureId, family: !!state.courtship }} />
       <EventLayer state={state} send={game.send} />
