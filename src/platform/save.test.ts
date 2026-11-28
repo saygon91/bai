@@ -21,3 +21,30 @@ test('chunk/unchunk большого состояния без потерь, к�
   expect(unchunk(parts)).toBe(raw);
   expect(chunk('')).toEqual(['']);
 });
+
+const wrap = (state: unknown) => JSON.stringify({ v: 1, savedAt: 1, state });
+const good = () => newGame({ seed: 4, heroName: 'А', heroRu: 'argyn' });
+
+test('сохранение без героя или матери отвергается', () => {
+  const s = good();
+  const { p1: _hero, ...rest } = s.people;
+  expect(deserialize(wrap({ ...s, people: rest }))).toBeNull();
+  const { p2: _mother, ...noMother } = s.people;
+  expect(deserialize(wrap({ ...s, people: noMother }))).toBeNull();
+});
+
+test('неизвестный сезон, фаза или нечисловые запасы отвергаются', () => {
+  const s = good();
+  expect(deserialize(wrap({ ...s, season: 'monsoon' }))).toBeNull();
+  expect(deserialize(wrap({ ...s, phase: 'emperor' }))).toBeNull();
+  expect(deserialize(wrap({ ...s, stock: { ...s.stock, hay: 'много' } }))).toBeNull();
+});
+
+test('неизвестные карточки и урочища выбрасываются, игра не застревает', () => {
+  const s = { ...good(), phase: 'own' as const, season: 'summer' as const, pending: [{ cardId: 'удалённая' }], pastureOptions: ['нет-такого'], pastureId: 'нет-такого' };
+  const r = deserialize(wrap(s))!;
+  expect(r.pending).toEqual([]);
+  expect(r.pastureId).toBeNull();
+  expect(r.pastureOptions.length).toBeGreaterThan(0);
+  expect(() => dispatch(r, { type: 'choosePasture', pastureId: r.pastureOptions[0] })).not.toThrow();
+});

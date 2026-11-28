@@ -1,4 +1,7 @@
-import { SPECIES, type GameState } from '../engine/types';
+import { EVENTS } from '../content/events';
+import { PASTURES } from '../content/pastures';
+import { QYSTAU_ID } from '../engine/pastures';
+import { SEASONS, SPECIES, type GameState } from '../engine/types';
 
 export const SAVE_VERSION = 1;
 
@@ -24,7 +27,24 @@ function looksLikeState(s: unknown): s is GameState {
   if (s.version !== 1 || typeof s.rng !== 'number' || typeof s.turn !== 'number' || typeof s.year !== 'number') return false;
   if (!isObj(s.herd) || !SPECIES.every((sp) => Number.isInteger((s.herd as Record<string, unknown>)[sp]))) return false;
   if (!isObj(s.people) || !isObj(s.stock) || !Array.isArray(s.pending) || !Array.isArray(s.log)) return false;
+  if (!SEASONS.includes(s.season as never) || !['malai', 'own', 'ended'].includes(s.phase as string)) return false;
+  if (!['hay', 'food', 'wool', 'felt'].every((k) => Number.isFinite((s.stock as Record<string, unknown>)[k]))) return false;
+  const roles = Object.values(s.people).map((p) => (isObj(p) ? p.role : null));
+  if (!roles.includes('hero') || !roles.includes('mother')) return false;
+  if (!Array.isArray(s.pastureOptions) || !isObj(s.flags) || !isObj(s.cardCooldown) || !isObj(s.stats)) return false;
   return true;
+}
+
+/** Выбрасывает id, которых больше нет в контенте (после правки текстов), чтобы игра не застряла. */
+function sanitize(s: GameState): GameState {
+  const pending = s.pending.filter((p) => EVENTS.some((c) => c.id === p.cardId));
+  const known = (id: string) => id === QYSTAU_ID || PASTURES.some((p) => p.id === id);
+  let pastureOptions = s.pastureOptions.filter(known);
+  if (s.phase === 'own' && s.season !== 'winter' && pastureOptions.length === 0) {
+    pastureOptions = [PASTURES.find((p) => p.season === s.season && p.distance === 1)!.id];
+  }
+  const pastureId = s.pastureId && known(s.pastureId) ? s.pastureId : null;
+  return { ...s, pending, pastureOptions, pastureId };
 }
 
 /** null — нет сохранения, оно битое или старой версии. */
@@ -33,7 +53,7 @@ export function deserialize(raw: string | null): GameState | null {
   try {
     const data: unknown = JSON.parse(raw);
     if (!isObj(data) || data.v !== SAVE_VERSION || !looksLikeState(data.state)) return null;
-    return data.state;
+    return sanitize(data.state);
   } catch {
     return null;
   }
