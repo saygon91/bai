@@ -11,7 +11,7 @@ test.each([
   [{ sheep: 2100 }, 59, 'auqatty'],
   [{ sheep: 2100 }, 60, 'bai'],
 ] as const)('титул по стаду %o и беделу %i → %s', (herd, bedel, title) => {
-  const s = makeState({ phase: 'own', bedel, herd: { sheep: 0, horse: 0, camel: 0, cow: 0, ...herd } });
+  const s = makeState({ phase: 'own', bedel, herd: { horse: 0, camel: 0, cow: 0, ...herd } });
   expect(computeTitle(s)).toBe(title);
 });
 
