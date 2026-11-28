@@ -1,53 +1,64 @@
 import { useEffect, useState } from 'react';
+import { pathTo } from '../engine/migration';
+import { AulScene } from './aul/AulScene';
 import { EventLayer } from './EventCard';
+import { Conditions } from './hud/Conditions';
+import { MainButton } from './hud/MainButton';
+import { RegionPanel } from './hud/RegionPanel';
+import { SeasonReport } from './hud/SeasonReport';
+import { TopBar } from './hud/TopBar';
+import { MapView } from './map/MapView';
 import { Start } from './screens/Start';
-import { Aul } from './screens/Aul';
-import { Nomad } from './screens/Nomad';
-import { Family } from './screens/Family';
-import { Deeds } from './screens/Deeds';
-import { FeastPanel } from './screens/Feast';
 import { SummaryScreen } from './screens/Summary';
-import { TabBar, type Tab } from './TabBar';
-import { TopBar } from './TopBar';
 import { useGame } from './useGame';
 
 export function App() {
   const game = useGame();
-  const [tab, setTab] = useState<Tab>('aul');
+  const [selected, setSelected] = useState<string | null>(null);
+  const [aulOpen, setAulOpen] = useState(false);
   const { state } = game;
 
   useEffect(() => {
     const dev = import.meta.env.DEV ? new URLSearchParams(location.search).get('dev') : null;
-    if (dev) void import('./devState').then((m) => { const s = m.devState(dev); if (s) game.load(s); });
+    if (dev)
+      void import('./devState').then((m) => {
+        const s = m.devState(dev);
+        if (s) game.load(s);
+      });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     document.documentElement.dataset.season = state?.season ?? 'summer';
   }, [state?.season]);
 
-  // новый сезон в своём хозяйстве — сразу к выбору стоянки
-  useEffect(() => {
-    if (state && state.phase === 'own' && state.pending.length === 0 && state.season !== 'winter') setTab('nomad');
-  }, [state?.turn, state?.phase, state?.pending.length]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [tab]);
-
   if (game.loading) return <main className="loading">…</main>;
   if (!state) return <Start saved={game.savedGame} onStart={game.startNew} onResume={game.resume} />;
   if (state.outcome) return <SummaryScreen state={state} onNew={game.toMenu} />;
 
+  const path = selected && selected !== state.regionId && state.phase === 'own' ? pathTo(state, selected) : null;
+
   return (
-    <div className="app">
+    <div className="game">
+      <MapView state={state} selected={selected} path={path} onSelect={setSelected} />
       <TopBar state={state} onMenu={game.toMenu} />
-      <main className="content">
-        {tab === 'aul' && <Aul state={state} />}
-        {tab === 'nomad' && <Nomad state={state} send={game.send} />}
-        {tab === 'family' && <Family state={state} send={game.send} />}
-        {tab === 'deeds' && <Deeds state={state} send={game.send} extra={<FeastPanel state={state} send={game.send} />} />}
-      </main>
-      <TabBar tab={tab} onTab={setTab} badges={{ family: !!state.courtship }} />
+      <Conditions state={state} />
+      {selected && (
+        <RegionPanel
+          state={state}
+          regionId={selected}
+          send={game.send}
+          onClose={() => setSelected(null)}
+          onOpenAul={() => setAulOpen(true)}
+        />
+      )}
+      {!selected && (
+        <button type="button" className="hud-aul-btn" onClick={() => setAulOpen(true)}>
+          Мой аул
+        </button>
+      )}
+      <MainButton state={state} send={game.send} busy={false} />
+      <SeasonReport state={state} />
+      {aulOpen && <AulScene state={state} send={game.send} onClose={() => setAulOpen(false)} />}
       <EventLayer state={state} send={game.send} />
       {game.error && (
         <div className="toast" role="status">

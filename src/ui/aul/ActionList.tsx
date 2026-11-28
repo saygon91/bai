@@ -3,7 +3,6 @@ import { ACTION_TEXT, SPECIES_RU } from '../../content/labels';
 import { listActions } from '../../engine/actions';
 import { SHEEP_VALUE, TRADE_LOSS } from '../../engine/balance';
 import { SPECIES, type ActionId, type Command, type GameState, type Species } from '../../engine/types';
-import type { ReactNode } from 'react';
 
 function TradeForm({ state, onDo }: { state: GameState; onDo(cmd: Command): void }) {
   const [give, setGive] = useState<Species>('sheep');
@@ -59,48 +58,35 @@ function SogymForm({ state, onDo }: { state: GameState; onDo(cmd: Command): void
   );
 }
 
-export function Deeds({ state, send, extra }: { state: GameState; send(cmd: Command): void; extra?: ReactNode }) {
+export function ActionList({ state, send, ids }: { state: GameState; send(cmd: Command): void; ids: ActionId[] }) {
   const [open, setOpen] = useState<ActionId | null>(null);
-  const actions = listActions(state);
-  const needPasture = false;
+  const actions = listActions(state).filter((a) => ids.includes(a.id));
   const doIt = (cmd: Command) => {
     send(cmd);
     setOpen(null);
   };
-
+  if (!actions.length) return <p className="note">Здесь сейчас дел нет.</p>;
   return (
-    <div className="screen">
-      <p className="actions-left">
-        Дел на этот сезон: <strong>{state.actionsLeft}</strong>
-      </p>
-      {extra}
-      <ul className="actions">
-        {actions.map((a) => {
-          const withForm = a.id === 'trade' || a.id === 'sogym';
-          return (
-            <li key={a.id} className={a.available ? 'action' : 'action off'}>
-              <button
-                type="button"
-                className="action-btn"
-                disabled={!a.available}
-                aria-expanded={withForm ? open === a.id : undefined}
-                onClick={() => (withForm ? setOpen(open === a.id ? null : a.id) : doIt({ type: 'action', action: a.id }))}
-              >
-                <span className="action-title">{ACTION_TEXT[a.id].title}</span>
-                <small>{a.available ? ACTION_TEXT[a.id].hint : a.reason}</small>
-              </button>
-              {open === a.id && a.id === 'trade' && <TradeForm state={state} onDo={doIt} />}
-              {open === a.id && a.id === 'sogym' && <SogymForm state={state} onDo={doIt} />}
-            </li>
-          );
-        })}
-      </ul>
-      <div className="end-season">
-        {needPasture && <p className="note warn">Сначала выберите стоянку во вкладке «Кочевье».</p>}
-        <button type="button" className="btn primary wide" disabled={needPasture} onClick={() => send({ type: 'endSeason' })}>
-          Завершить сезон
-        </button>
-      </div>
-    </div>
+    <ul className="actions">
+      {actions.map((a) => {
+        const withForm = a.id === 'trade' || a.id === 'sogym';
+        return (
+          <li key={a.id} className={a.available ? 'action' : 'action off'}>
+            <button
+              type="button"
+              className="action-btn"
+              disabled={!a.available}
+              aria-expanded={withForm ? open === a.id : undefined}
+              onClick={() => (withForm ? setOpen(open === a.id ? null : a.id) : doIt({ type: 'action', action: a.id }))}
+            >
+              <span className="action-title">{ACTION_TEXT[a.id].title}</span>
+              <small>{a.available ? ACTION_TEXT[a.id].hint : a.reason}</small>
+            </button>
+            {open === a.id && a.id === 'trade' && <TradeForm state={state} onDo={doIt} />}
+            {open === a.id && a.id === 'sogym' && <SogymForm state={state} onDo={doIt} />}
+          </li>
+        );
+      })}
+    </ul>
   );
 }

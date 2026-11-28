@@ -19,14 +19,14 @@ function PersonRow({ state, p, role }: { state: GameState; p: Person; role: stri
   );
 }
 
-export function Family({ state, send }: { state: GameState; send(cmd: Command): void }) {
+export function FamilyPanel({ state, send }: { state: GameState; send(cmd: Command): void }) {
   const w = wife(state);
   const kids = children(state);
   const c = canStartCourtship(state);
   const value = herdValue(state.herd);
 
   return (
-    <div className="screen">
+    <div className="stack">
       <section className="block">
         <h2 className="block-title">Семья</h2>
         <ul className="people">
@@ -77,7 +77,7 @@ export function Family({ state, send }: { state: GameState; send(cmd: Command): 
             <h2 className="block-title">
               <Term id="quda">Құда түсу</Term>
             </h2>
-            <p className="note">{c.ok ? 'Можно посылать сватов — во вкладке «Дела».' : c.reason}</p>
+            <p className="note">{c.ok ? 'Можно посылать сватов.' : c.reason}</p>
           </section>
         )
       )}
