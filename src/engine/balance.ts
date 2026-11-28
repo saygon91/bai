@@ -6,7 +6,6 @@ import type { Species } from './types';
 export const SHEEP_VALUE: Record<Species, number> = { sheep: 1, horse: 6, camel: 8, cow: 4 };
 
 export const TITLE_THRESHOLDS = { sharua: 50, auqatty: 300, bai: 2000 } as const;
-export const KEDEI_BELOW = 10;
 export const BAI_MIN_BEDEL = 60;
 
 export const ACTIONS_OWN = 2;

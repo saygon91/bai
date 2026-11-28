@@ -1,0 +1,41 @@
+import type { GameState } from './types';
+
+/** Минимальное валидное состояние для тестов: герою 16, жива мать, своё хозяйство, весна. */
+export function makeState(patch: Partial<GameState> = {}): GameState {
+  const base: GameState = {
+    version: 1,
+    seed: 1,
+    rng: 1,
+    turn: 0,
+    year: 0,
+    season: 'spring',
+    phase: 'own',
+    heroRu: 'argyn',
+    people: {
+      p1: { id: 'p1', name: 'Асан', sex: 'm', birthYear: -16, alive: true, deathTurn: null, ru: 'argyn', traits: [], role: 'hero' },
+      p2: { id: 'p2', name: 'Зейнеп', sex: 'f', birthYear: -55, alive: true, deathTurn: null, ru: 'naiman', traits: [], role: 'mother' },
+    },
+    nextId: 3,
+    herd: { sheep: 0, horse: 0, camel: 0, cow: 0 },
+    stock: { hay: 0, food: 0, wool: 0, felt: 0 },
+    bedel: 10,
+    yurt: 0,
+    qystau: 0,
+    decor: 0,
+    hiredHerders: 0,
+    pastureOptions: [],
+    pastureId: null,
+    actionsLeft: 2,
+    weather: { severity: 'normal', omenId: null },
+    malai: null,
+    courtship: null,
+    pending: [],
+    cardCooldown: {},
+    flags: {},
+    feast: { lastAttemptTurn: null },
+    stats: { peakValue: 0, zhutCount: 0, startedAtTurn: 0, malaiSeasons: 0, ruins: 0 },
+    log: [],
+    outcome: null,
+  };
+  return { ...base, ...patch };
+}
