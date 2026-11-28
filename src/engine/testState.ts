@@ -47,6 +47,7 @@ export function makeState(patch: Partial<GameState> = {}): GameState {
     scouted: ['arys'],
     knowledge: [],
     wells: [],
+    zhutRegions: [],
   };
   return { ...base, ...patch };
 }

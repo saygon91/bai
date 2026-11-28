@@ -19,6 +19,7 @@ import { heroAge, livingFamily, mother, motherDiesThisYear, rollBirth } from './
 import type { Rng } from './rng';
 import type { GameState, Season } from './types';
 import { hayNeeded, omenFor, rollYearWeather, winterLosses } from './weather';
+import { regionSeverity, rollZhutRegions } from './climate';
 
 const NEXT: Record<Season, Season> = { spring: 'summer', summer: 'autumn', autumn: 'winter', winter: 'spring' };
 
@@ -59,9 +60,10 @@ function winter(state: GameState, rng: Rng): GameState {
   const malai = s.phase === 'malai';
   // малай зимует при байском стаде: сено и зимовье бая
   const hay = malai ? hayNeeded(s.herd) : s.stock.hay;
-  const losses = winterLosses(s.herd, { severity: s.weather.severity, hay, qystau: malai ? 2 : s.qystau }, rng);
+  const severity = regionSeverity(s, s.regionId);
+  const losses = winterLosses(s.herd, { severity, hay, qystau: malai ? 2 : s.qystau }, rng);
   s = { ...s, herd: addHerd(s.herd, losses) };
-  if (s.weather.severity === 'zhut') s = addLog({ ...s, stats: { ...s.stats, zhutCount: s.stats.zhutCount + 1 } }, MSG2.zhut);
+  if (severity === 'zhut') s = addLog({ ...s, stats: { ...s.stats, zhutCount: s.stats.zhutCount + 1 } }, MSG2.zhut);
   if (!malai) {
     s = { ...s, stock: { ...s.stock, hay: Math.max(0, s.stock.hay - hayNeeded(state.herd)) } };
     const need = FOOD_PER_PERSON * livingFamily(s).length;
@@ -110,7 +112,8 @@ export function endSeason(state: GameState, rng: Rng): GameState {
     s = { ...s, malai: { ...s.malai, seasonsServed: s.malai.seasonsServed + 1 }, stats: { ...s.stats, malaiSeasons: s.stats.malaiSeasons + 1 } };
   }
   s = { ...s, courtship: null, turn: s.turn + 1, season: NEXT[s.season] };
-  if (s.season === 'spring') s = newYear(s, rng);
+  if (s.season === 'spring') s = { ...newYear(s, rng), zhutRegions: [] };
+  if (s.season === 'winter') s = { ...s, zhutRegions: rollZhutRegions(s, rng) };
   s = { ...s, stats: { ...s.stats, peakValue: Math.max(s.stats.peakValue, herdValue(s.herd)) } };
   if (heroAge(s) >= HERO_END_AGE) return addLog({ ...s, phase: 'ended', outcome: 'old_age', pending: [] }, MSG2.oldAge);
   return drawEvents(beginSeason(s, rng), rng);

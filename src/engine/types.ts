@@ -118,6 +118,8 @@ export interface GameState {
   knowledge: string[];
   /** выкопанные колодцы */
   wells: string[];
+  /** где этой зимой жұт (пусто, если зима не жұт) */
+  zhutRegions: string[];
 }
 
 export type ActionId =

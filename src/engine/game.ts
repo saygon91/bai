@@ -69,6 +69,7 @@ export function newGame(p: { seed: number; heroName: string; heroRu: string }): 
     scouted: [],
     knowledge: [],
     wells: [],
+    zhutRegions: [],
   };
   s = revealAround({ ...s, scouted: [s.regionId] }, s.regionId);
   s = addLog(s, MSG2.intro);
