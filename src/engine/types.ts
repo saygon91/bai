@@ -174,10 +174,6 @@ export type ActionId =
 
 export interface ScoutParams {
   regionId: string;
-  /** своё зимовье; null — ещё не выбрано */
-  qystauRegion: string | null;
-  /** где стоит аул бая Есіма */
-  masterRegion: string;
 }
 
 export interface ElderParams {

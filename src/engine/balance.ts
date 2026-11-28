@@ -107,7 +107,7 @@ export const ELDER_CHANCE = 0.6;
 export const DIG_COST = 40;
 
 /** Звери. */
-export const DOG_COST = [0, 10, 25, 50] as const;
+export const DOG_COST = [0, 5, 12, 25] as const;
 export const DOG_PROTECTION = 0.2;
 export const BERKUTCHI_COST = 30;
 export const WOLF_NEAR_PRESSURE = 0.4;

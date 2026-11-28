@@ -52,9 +52,13 @@ export function grassNow(state: GameState, regionId: string): number {
 
 export function rollZhutRegions(state: GameState, rng: Rng): string[] {
   if (state.weather.severity !== 'zhut') return [];
-  const candidates = REGIONS.filter((r) => r.passable && (r.y < 400 || r.neighbors.some((n) => regionById(n).terrain === 'mountain')));
-  const size = rng.int(3, 8);
-  const out = [rng.pick(candidates).id];
+  // очаг может быть где угодно, но чаще на севере и у гор
+  const candidates = REGIONS.filter((r) => r.passable).map((r) => ({
+    item: r,
+    weight: (r.y < 400 ? 3 : 1) + (r.neighbors.some((n) => regionById(n).terrain === 'mountain') ? 1 : 0),
+  }));
+  const size = rng.int(5, 12);
+  const out = [rng.weighted(candidates).id];
   while (out.length < size) {
     const frontier = [...new Set(out.flatMap((id) => regionById(id).neighbors))].filter((id) => regionById(id).passable && !out.includes(id));
     if (!frontier.length) break;

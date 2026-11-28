@@ -1,15 +1,15 @@
 import { expect, test } from 'vitest';
 import { runSimulation } from './bot';
 
-// Баланс этапа 1 (жұт по всей степи). Заменяется балансом v2 в задаче 9 плана v2.
-test.skip('200 партий ботом: инварианты и цели баланса', () => {
+test('200 жизней ботом: инварианты, нет пустых ходов, вехи часто, жизни разные', () => {
   const r = runSimulation({ runs: 200, seed: 1 });
   expect(r.invariantViolations).toEqual([]);
-  expect(r.winRate).toBeGreaterThan(0.5);
-  expect(r.medianTurnsToWin).toBeGreaterThanOrEqual(100);
-  expect(r.medianTurnsToWin).toBeLessThanOrEqual(140);
-  expect(r.medianMalaiSeasons).toBeGreaterThanOrEqual(4);
-  expect(r.medianMalaiSeasons).toBeLessThanOrEqual(8);
-  expect(r.avgZhut).toBeGreaterThanOrEqual(1);
-  expect(r.avgZhut).toBeLessThanOrEqual(2.2);
-}, 60_000);
+  expect(r.emptyTurnShare).toBeLessThan(0.03);
+  expect(r.medianTurnsToFirstMilestone).toBeLessThanOrEqual(6);
+  expect(r.medianMilestonesPerLife).toBeGreaterThanOrEqual(6);
+  expect(r.ruinRate).toBeGreaterThan(0.02); // бот почти безошибочен; живой игрок разоряется чаще
+  expect(r.ruinRate).toBeLessThan(0.5);
+  expect(r.reachedBaiRate).toBeGreaterThan(0.3);
+  expect(r.distinctQystau).toBeGreaterThanOrEqual(10);
+  expect(r.topQystauShare).toBeLessThan(0.25);
+}, 120_000);

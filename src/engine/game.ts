@@ -19,14 +19,14 @@ import { rollYearWeather } from './weather';
 import { generateWorld } from './world';
 import { revealAround } from './scouting';
 import { spawnAnimals } from './animals';
-import { regionById } from './map';
+import { REGIONS } from './map';
 import { FEMALE_NAMES } from '../content/names';
 import { HERO_START_AGE } from './balance';
 
 export const availableActions = listActions;
 
 /** Где бай Есім стоит в начале партии. */
-const START_REGIONS = ['shauildir', 'arys', 'temirlan', 'bugun'].filter((id) => regionById(id).passable);
+const START_REGIONS = REGIONS.filter((r) => r.passable && !r.city && r.terrain !== 'mountain' && r.terrain !== 'saltflat').map((r) => r.id);
 
 export function newGame(p: { seed: number; heroName: string; heroRu: string; origin?: OriginId; knowledge?: string[] }): GameState {
   const origin = originById(p.origin ?? 'orphan');

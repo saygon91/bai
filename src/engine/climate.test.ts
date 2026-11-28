@@ -35,11 +35,11 @@ test('трава сейчас — от скрытой травы сезона и
   expect(Number.isInteger(summer)).toBe(true);
 });
 
-test('жұт-области связаны, проходимы, 3–8 штук', () => {
+test('жұт-области связаны, проходимы, 5–12 штук', () => {
   for (let seed = 1; seed <= 100; seed++) {
     const ids = rollZhutRegions(makeState({ weather: { severity: 'zhut', omenId: null } }), createRng(seed));
-    expect(ids.length).toBeGreaterThanOrEqual(3);
-    expect(ids.length).toBeLessThanOrEqual(8);
+    expect(ids.length).toBeGreaterThanOrEqual(5);
+    expect(ids.length).toBeLessThanOrEqual(12);
     for (const id of ids) {
       expect(regionById(id).passable).toBe(true);
       if (ids.length > 1) expect(regionById(id).neighbors.some((n) => ids.includes(n))).toBe(true);
