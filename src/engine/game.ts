@@ -13,10 +13,16 @@ import { beginSeason, endSeason } from './season';
 import { computeTitle } from './titles';
 import { GameError, type Command, type FeastScale, type GameState, type Herd, type Outcome, type Title } from './types';
 import { rollYearWeather } from './weather';
+import { generateWorld } from './world';
+import { revealAround } from './scouting';
+import { regionById } from './map';
 import { FEMALE_NAMES } from '../content/names';
 import { HERO_START_AGE } from './balance';
 
 export const availableActions = listActions;
+
+/** Где бай Есім стоит в начале партии. */
+const START_REGIONS = ['shauildir', 'arys', 'temirlan', 'bugun'].filter((id) => regionById(id).passable);
 
 export function newGame(p: { seed: number; heroName: string; heroRu: string }): GameState {
   const seed = seedFrom(p.seed);
@@ -57,7 +63,14 @@ export function newGame(p: { seed: number; heroName: string; heroRu: string }): 
     stats: { peakValue: 1, zhutCount: 0, startedAtTurn: 0, malaiSeasons: 0, ruins: 0 },
     log: [],
     outcome: null,
+    world: generateWorld(seed),
+    regionId: rng.pick(START_REGIONS),
+    revealed: [],
+    scouted: [],
+    knowledge: [],
+    wells: [],
   };
+  s = revealAround({ ...s, scouted: [s.regionId] }, s.regionId);
   s = addLog(s, MSG2.intro);
   s = drawEvents(beginSeason(s, rng), rng);
   return { ...s, rng: rng.state };

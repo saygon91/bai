@@ -106,6 +106,18 @@ export interface GameState {
   /** не больше 30 последних */
   log: LogEntry[];
   outcome: Outcome | null;
+  // — карта v2 —
+  world: World;
+  /** где сейчас аул */
+  regionId: string;
+  /** области, открытые от тумана */
+  revealed: string[];
+  /** области, чьи скрытые свойства известны */
+  scouted: string[];
+  /** разгаданные признаки (из наследия + новые) */
+  knowledge: string[];
+  /** выкопанные колодцы */
+  wells: string[];
 }
 
 export type ActionId =
@@ -122,7 +134,18 @@ export type ActionId =
   | 'workHard'
   | 'askWage'
   | 'sideJob'
-  | 'leaveMaster';
+  | 'leaveMaster'
+  | 'scout'
+  | 'askElder'
+  | 'digWell';
+
+export interface ScoutParams {
+  regionId: string;
+}
+
+export interface ElderParams {
+  signId: string;
+}
 
 export interface TradeParams {
   give: Species;
@@ -135,11 +158,13 @@ export interface SogymParams {
   count: number;
 }
 
+export type ActionParams = TradeParams | SogymParams | ScoutParams | ElderParams;
+
 export type FeastScale = 'modest' | 'grand' | 'great';
 
 export type Command =
   | { type: 'choosePasture'; pastureId: string }
-  | { type: 'action'; action: ActionId; params?: TradeParams | SogymParams }
+  | { type: 'action'; action: ActionId; params?: ActionParams }
   | { type: 'marry'; brideId: string }
   | { type: 'resolveEvent'; choiceIndex: number }
   | { type: 'holdFeast'; scale: FeastScale }

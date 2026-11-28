@@ -35,3 +35,11 @@ export const HIGHLIGHTS = {
   akUi: 'Поставил ақ үй',
   noMalai: 'Ушёл из малаев за год',
 } as const;
+
+export const SCOUT_MSG = {
+  scouted: (name: string) => `Джигит вернулся из урочища ${name} и рассказал, что видел.`,
+  elderYes: (sign: string, meaning: string) => `Аксакал объяснил: «${sign}» — ${meaning}`,
+  elderNo: (sign: string) => `Аксакал долго молчал про «${sign}» и сказал только: «Степь сама скажет».`,
+  wellYes: 'Копатели дошли до воды! Теперь здесь свой колодец.',
+  wellDry: 'Копали до темноты, но вода не пришла. Земля здесь сухая.',
+} as const;

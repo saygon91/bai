@@ -99,3 +99,9 @@ export const GROUNDWATER_BASE = { steppe: 0.45, foothill: 0.6, floodplain: 0.9, 
 export const SPRING_CHANCE = { steppe: 0.08, foothill: 0.35, floodplain: 0.05, sand: 0.02, saltflat: 0.02, mountain: 0.3 } as const;
 export const OLD_WELL_CHANCE = { steppe: 0.2, foothill: 0.1, floodplain: 0.05, sand: 0.15, saltflat: 0.05, mountain: 0 } as const;
 export const WOLF_DENS = [3, 6] as const;
+
+/** Разведка и колодцы. */
+export const SCOUT_RANGE = 2;
+export const ELDER_BEDEL = 3;
+export const ELDER_CHANCE = 0.6;
+export const DIG_COST = 40;

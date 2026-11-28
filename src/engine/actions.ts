@@ -16,6 +16,7 @@ import {
   TRADE_LOSS,
 } from './balance';
 import { canStartCourtship, courtshipCandidates, payInHeads } from './courtship';
+import { askElder, digReason, digWell, elderReason, scout, scoutReason } from './scouting';
 import { addHerd, herdValue } from './herd';
 import { addLog } from './log';
 import { age, livingFamily, wife } from './people';
@@ -29,6 +30,8 @@ import {
   type SogymParams,
   type TradeParams,
   type YurtLevel,
+  type ScoutParams,
+  type ElderParams,
 } from './types';
 import { nextYurtCost, YURT_LEVELS } from './yurt';
 
@@ -45,7 +48,7 @@ const SEASON_RU: Record<Season, string> = { spring: 'весной', summer: 'л�
 
 interface ActionDef {
   id: ActionId;
-  phase: Exclude<Phase, 'ended'>;
+  phase: Exclude<Phase, 'ended'> | 'both';
   seasons: Season[];
   /** null — можно; строка — почему нельзя. Без params проверяется только принципиальная возможность. */
   check(state: GameState, params?: unknown): string | null;
@@ -233,6 +236,28 @@ const DEFS: ActionDef[] = [
       );
     },
   },
+  // — разведка и колодцы —
+  {
+    id: 'scout',
+    phase: 'both',
+    seasons: ALL,
+    check: (state, params) => (params ? scoutReason(state, (params as ScoutParams).regionId) : null),
+    apply: (state, params) => scout(state, (params as ScoutParams).regionId),
+  },
+  {
+    id: 'askElder',
+    phase: 'own',
+    seasons: ALL,
+    check: (state, params) => (params ? elderReason(state, (params as ElderParams).signId) : null),
+    apply: (state, params, rng) => askElder(state, (params as ElderParams).signId, rng),
+  },
+  {
+    id: 'digWell',
+    phase: 'own',
+    seasons: WARM,
+    check: (state) => digReason(state),
+    apply: (state, _p, rng) => digWell(state, rng),
+  },
   // — малаи —
   {
     id: 'workHard',
@@ -284,18 +309,18 @@ function reasonFor(state: GameState, def: ActionDef, params?: unknown): string |
 }
 
 export function listActions(state: GameState): ActionView[] {
-  return DEFS.filter((d) => d.phase === state.phase).map((d) => {
+  return DEFS.filter((d) => d.phase === state.phase || (d.phase === 'both' && state.phase !== 'ended')).map((d) => {
     const reason = reasonFor(state, d);
     return { id: d.id, available: reason === null, ...(reason ? { reason } : {}), seasons: d.seasons };
   });
 }
 
 export function applyAction(state: GameState, id: ActionId, params: unknown, rng: Rng): GameState {
-  const def = DEFS.find((d) => d.id === id && d.phase === state.phase);
+  const def = DEFS.find((d) => d.id === id && (d.phase === state.phase || (d.phase === 'both' && state.phase !== 'ended')));
   if (!def) throw new GameError('Сейчас это не сделать');
   const reason = reasonFor(state, def, params);
   if (reason) throw new GameError(reason);
-  if ((id === 'trade' || id === 'sogym') && !params) throw new GameError('Не указано, что именно');
+  if ((id === 'trade' || id === 'sogym' || id === 'scout' || id === 'askElder') && !params) throw new GameError('Не указано, что именно');
   const next = def.apply(state, params, rng);
   return { ...next, actionsLeft: next.actionsLeft - 1 };
 }

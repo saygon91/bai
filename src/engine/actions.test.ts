@@ -82,7 +82,7 @@ test('сватовство заполняет кандидаток', () => {
 
 test('в малаях видны только действия малая', () => {
   const s = makeState({ phase: 'malai', malai: { seasonsServed: 0, favor: 0 }, actionsLeft: 1 });
-  expect(listActions(s).map((a) => a.id).sort()).toEqual(['askWage', 'leaveMaster', 'sideJob', 'workHard']);
+  expect(listActions(s).map((a) => a.id).sort()).toEqual(['askWage', 'leaveMaster', 'scout', 'sideJob', 'workHard']); // разведка — по поручению бая
 });
 
 test('уйти от хозяина можно при своём стаде ≥ 20 или после 8 сезонов', () => {

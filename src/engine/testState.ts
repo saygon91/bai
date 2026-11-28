@@ -1,4 +1,9 @@
-import type { GameState } from './types';
+import { regionById } from './map';
+import type { GameState, World } from './types';
+import { generateWorld } from './world';
+
+let cachedWorld: World | null = null;
+const testWorld = () => (cachedWorld ??= generateWorld(1));
 
 /** Минимальное валидное состояние для тестов: герою 16, жива мать, своё хозяйство, весна. */
 export function makeState(patch: Partial<GameState> = {}): GameState {
@@ -36,6 +41,12 @@ export function makeState(patch: Partial<GameState> = {}): GameState {
     stats: { peakValue: 0, zhutCount: 0, startedAtTurn: 0, malaiSeasons: 0, ruins: 0 },
     log: [],
     outcome: null,
+    world: testWorld(),
+    regionId: 'arys',
+    revealed: ['arys', ...regionById('arys').neighbors],
+    scouted: ['arys'],
+    knowledge: [],
+    wells: [],
   };
   return { ...base, ...patch };
 }
