@@ -17,18 +17,18 @@ export const HERO_END_AGE = 70;
 /** Сколько голов (в овцах) тянет один пастух. */
 export const HEADS_PER_HERDER = 60;
 /** Годовой приплод (доля от поголовья), считается весной. */
-export const BIRTH_RATE: Record<Species, number> = { sheep: 0.7, horse: 0.18, camel: 0.12, cow: 0.25 };
+export const BIRTH_RATE: Record<Species, number> = { sheep: 0.95, horse: 0.22, camel: 0.15, cow: 0.3 };
 /** Базовые сезонные потери (доля) при спокойной обстановке. */
-export const BASE_LOSS = 0.01;
+export const BASE_LOSS = 0.008;
 /** Сколько добавляют волки (при wolves = 1) — бьют в первую очередь овец. */
-export const WOLF_LOSS: Record<Species, number> = { sheep: 0.08, horse: 0.02, camel: 0.01, cow: 0.03 };
+export const WOLF_LOSS: Record<Species, number> = { sheep: 0.05, horse: 0.02, camel: 0.01, cow: 0.03 };
 /** Сколько добавляет нехватка пастухов (при understaffed = 1). */
 export const UNDERSTAFF_LOSS = 0.12;
 /** Сколько добавляет перевыпас (скот худеет и болеет). */
 export const OVERGRAZE_LOSS = 0.04;
 
 /** Веса погоды года. */
-export const WEATHER_WEIGHTS = { mild: 25, normal: 50, harsh: 19, zhut: 6 } as const;
+export const WEATHER_WEIGHTS = { mild: 25, normal: 50, harsh: 20, zhut: 5 } as const;
 /** Вероятность, что примета года верна. */
 export const OMEN_ACCURACY = 0.7;
 /** Сколько сена нужно на голову на зиму. */
@@ -61,9 +61,9 @@ export const TRADE_LOSS = 0.1;
 export const HAY_PER_WORKER = 40;
 export const FELT_PER_ACTION = 12;
 export const WOOL_PER_SHEEP = 0.08;
-export const FOOD_PER_PERSON = 6;
+export const FOOD_PER_PERSON = 2;
 export const QYSTAU_COST = [0, 30, 120, 400] as const;
-export const HERDER_WAGE = 12;
+export const HERDER_WAGE = 5;
 export const GUEST_COST = 2;
 export const DECOR_FELT = 4;
 export const DECOR_WOOL = 4;
@@ -73,3 +73,14 @@ export const DECOR_BEDEL_CRAFT = 5;
 export const MALAI_LEAVE_HERD = 20;
 export const MALAI_MAX_SEASONS = 8;
 export const RUIN_PER_PERSON = 2;
+
+/** Плата хозяина малаю осенью: база + за расположение + за выслугу. */
+export const MALAI_WAGE_BASE = 2;
+export const MALAI_WAGE_PER_FAVOR = 0.5;
+/** Ас. */
+export const FEAST_WAIT_TURNS = 4;
+export const FEAST_FAIL_BEDEL = 15;
+export const FEAST_BASE_CHANCE = 0.35;
+export const FEAST_SCALE_BONUS = { modest: 0.15, grand: 0.05, great: -0.05 } as const;
+export const FEAST_WIN_BEDEL = { modest: 5, grand: 10, great: 15 } as const;
+export const FEAST_FOOD_BONUS_AT = 30;

@@ -9,7 +9,7 @@ test('жұт два года подряд не выпадает', () => {
   for (let i = 0; i < 1000; i++) expect(rollYearWeather(r, 'zhut').severity).not.toBe('zhut');
 });
 
-test('частота жұта около 6 %', () => {
+test('частота жұта около 5 %', () => {
   const r = createRng(11);
   let n = 0;
   let last: Severity | null = null;

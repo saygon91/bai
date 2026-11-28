@@ -7,8 +7,8 @@ import type { Rng } from './rng';
 import { GameError, type Bride, type GameState, type Herd, type Species, type Trait } from './types';
 
 const BRIDE_TRAITS: Trait[] = ['hardworking', 'craftswoman', 'healer', 'noble'];
-/** Порядок оплаты: сначала мелкий скот. */
-const PAY_ORDER: Species[] = ['sheep', 'cow', 'horse', 'camel'];
+/** Порядок оплаты: сначала крупный скот (так и платят қалың мал), отару с приплодом берегут. */
+const PAY_ORDER: Species[] = ['camel', 'horse', 'cow', 'sheep'];
 
 export function canStartCourtship(state: GameState): { ok: boolean; reason?: string } {
   if (state.phase !== 'own') return { ok: false, reason: 'Малаю не до сватовства — сначала своё хозяйство' };
@@ -31,7 +31,7 @@ export function courtshipCandidates(state: GameState, rng: Rng): Bride[] {
   });
 }
 
-/** Списывает стоимость `price` (в овцах) целыми головами, сначала мелким скотом. Переплата меньше одной головы. */
+/** Списывает стоимость `price` (в овцах) целыми головами, сначала крупным скотом. Переплата меньше одной головы. */
 export function payInHeads(herd: Herd, price: number): Herd {
   if (herdValue(herd) < price) throw new GameError('Не хватает скота');
   let rest = price;
@@ -42,7 +42,8 @@ export function payInHeads(herd: Herd, price: number): Herd {
     rest -= n * SHEEP_VALUE[s];
   }
   if (rest > 0) {
-    const s = PAY_ORDER.find((sp) => herd[sp] + (delta[sp] ?? 0) > 0)!;
+    // переплата — самой дешёвой из оставшихся голов
+    const s = [...PAY_ORDER].reverse().find((sp) => herd[sp] + (delta[sp] ?? 0) > 0)!;
     delta[s] = (delta[s] ?? 0) - 1;
   }
   return addHerd(herd, delta);

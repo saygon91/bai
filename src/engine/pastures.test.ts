@@ -38,3 +38,12 @@ test('перевыпас: трава меньше стада', () => {
   expect(grassFactor(p, 200)).toBe(0.5);
   expect(grassFactor(p, 0)).toBe(1);
 });
+
+test('среди вариантов всегда есть ближнее урочище — иначе без верблюда не уйти', () => {
+  for (let seed = 1; seed <= 300; seed++) {
+    for (const s of ['spring', 'summer', 'autumn'] as const) {
+      const ids = pastureOptions(s, createRng(seed));
+      expect(ids.some((id) => PASTURES.find((p) => p.id === id)!.distance === 1)).toBe(true);
+    }
+  }
+});

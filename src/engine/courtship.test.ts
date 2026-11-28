@@ -35,7 +35,8 @@ test('қалың мал списывается целыми головами, ж
   const paid = herdValue(s.herd) - herdValue(n.herd);
   expect(paid).toBeGreaterThanOrEqual(50);
   expect(paid).toBeLessThan(50 + 8);
-  expect(n.herd.sheep).toBe(0); // сначала овцы
+  expect(n.herd.sheep).toBe(20); // сначала крупный скот — отару, на которой держится приплод, не трогают
+  expect(n.herd.camel).toBe(0);
   expect(wife(n)?.name).toBe('Айша');
   expect(wife(n)?.traits).toEqual(['craftswoman']);
   expect(n.courtship).toBeNull();

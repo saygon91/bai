@@ -10,10 +10,13 @@ export function pastureById(id: string): Pasture | undefined {
 
 export function pastureOptions(season: Season, rng: Rng): string[] {
   if (season === 'winter') return [QYSTAU_ID];
-  const pool = PASTURES.filter((p) => p.season === season).map((p) => p.id);
-  const out: string[] = [];
+  const inSeason = PASTURES.filter((p) => p.season === season);
+  const near = inSeason.filter((p) => p.distance === 1);
+  // одно ближнее урочище есть всегда: без верблюда и лошадей юрту далеко не увезти
+  const out: string[] = [rng.pick(near).id];
+  const pool = inSeason.map((p) => p.id).filter((id) => id !== out[0]);
   while (out.length < 3 && pool.length > 0) out.push(pool.splice(Math.floor(rng.next() * pool.length), 1)[0]);
-  return out;
+  return out.sort((a, b) => inSeason.findIndex((p) => p.id === a) - inSeason.findIndex((p) => p.id === b));
 }
 
 export function grassFactor(pasture: Pasture, value: number): number {
