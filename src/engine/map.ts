@@ -58,3 +58,13 @@ export function stepsBetween(a: string, b: string): number {
 export function within(id: string, steps: number): string[] {
   return [...distancesFrom(id, steps).keys()].filter((x) => x !== id);
 }
+
+export function pointInPolygon([x, y]: [number, number], poly: [number, number][]): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i];
+    const [xj, yj] = poly[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}

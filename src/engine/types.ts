@@ -8,6 +8,21 @@ export type Trait = 'hardworking' | 'craftswoman' | 'healer' | 'noble';
 /** лашық, 4 қанат, 6 қанат, 12 қанат, ақ үй */
 export type YurtLevel = 0 | 1 | 2 | 3 | 4;
 
+export type Water = 'none' | 'well' | 'spring' | 'river';
+export interface HiddenRegion {
+  /** ёмкость в овцах по сезонам */
+  grass: Record<Season, number>;
+  water: Water;
+  /** 0..1 — шанс найти воду, если копать колодец */
+  groundwater: number;
+  wolfDen: boolean;
+}
+export interface World {
+  regions: Record<string, HiddenRegion>;
+  /** regionId → id признаков */
+  signs: Record<string, string[]>;
+}
+
 export const SPECIES: readonly Species[] = ['sheep', 'horse', 'camel', 'cow'];
 export const SEASONS: readonly Season[] = ['spring', 'summer', 'autumn', 'winter'];
 

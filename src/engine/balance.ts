@@ -84,3 +84,18 @@ export const FEAST_BASE_CHANCE = 0.35;
 export const FEAST_SCALE_BONUS = { modest: 0.15, grand: 0.05, great: -0.05 } as const;
 export const FEAST_WIN_BEDEL = { modest: 5, grand: 10, great: 15 } as const;
 export const FEAST_FOOD_BONUS_AT = 30;
+
+/** Скрытая степь: базовая трава (ёмкость в овцах) по местности и сезону; разброс ±40 %. */
+export const GRASS_BASE: Record<'steppe' | 'foothill' | 'floodplain' | 'sand' | 'saltflat' | 'mountain', Record<'spring' | 'summer' | 'autumn' | 'winter', number>> = {
+  steppe: { spring: 900, summer: 600, autumn: 500, winter: 150 },
+  foothill: { spring: 700, summer: 1100, autumn: 600, winter: 100 },
+  floodplain: { spring: 1300, summer: 1000, autumn: 900, winter: 250 },
+  sand: { spring: 800, summer: 150, autumn: 300, winter: 250 },
+  saltflat: { spring: 200, summer: 100, autumn: 150, winter: 100 },
+  mountain: { spring: 100, summer: 900, autumn: 200, winter: 0 },
+};
+export const GRASS_SPREAD = 0.4;
+export const GROUNDWATER_BASE = { steppe: 0.45, foothill: 0.6, floodplain: 0.9, sand: 0.3, saltflat: 0.15, mountain: 0.2 } as const;
+export const SPRING_CHANCE = { steppe: 0.08, foothill: 0.35, floodplain: 0.05, sand: 0.02, saltflat: 0.02, mountain: 0.3 } as const;
+export const OLD_WELL_CHANCE = { steppe: 0.2, foothill: 0.1, floodplain: 0.05, sand: 0.15, saltflat: 0.05, mountain: 0 } as const;
+export const WOLF_DENS = [3, 6] as const;
