@@ -39,7 +39,7 @@ export function regionColor(state: GameState, r: Region): number {
 
 /** Местность, границы, реки, подписи — перерисовывается при смене сезона. */
 export function drawTerrain(layer: Container, state: GameState): void {
-  layer.removeChildren();
+  layer.removeChildren().forEach((c) => c.destroy({ children: true }));
   const g = new Graphics();
   for (const r of REGIONS) {
     g.poly(flat(r)).fill({ color: regionColor(state, r) });
@@ -110,9 +110,25 @@ function yurt(g: Graphics, x: number, y: number, s: number, body: number, band: 
 }
 
 /** Подвижные объекты: признаки, следы, звери, аулы, путь, туман, выделение. */
-export function drawDynamic(layer: Container, state: GameState, p: { selected: string | null; path: string[] | null; time: number }): void {
-  layer.removeChildren();
+function dynamicKey(state: GameState, p: { selected: string | null; path: string[] | null }): string {
+  return JSON.stringify([state.turn, state.regionId, state.masterRegion, state.qystauRegion, state.yurt, state.herd.sheep, state.herd.horse, state.berkutchi, state.revealed.length, state.wolves.map((w) => w.regionId), state.saiga?.regionId, p.selected, p.path]);
+}
+
+/**
+ * Подвижные объекты: признаки, следы, звери, аулы, путь, туман, выделение.
+ * Перестраиваются только при изменении состояния; каждый кадр — лишь animateDynamic.
+ */
+export function drawDynamic(layer: Container, state: GameState, p: { selected: string | null; path: string[] | null }): void {
+  const key = dynamicKey(state, p);
+  if (layer.label === key) return;
+  layer.label = key;
+  layer.removeChildren().forEach((c) => c.destroy({ children: true }));
   const g = new Graphics();
+  const rings = new Graphics();
+  rings.label = 'rings';
+  const clouds = new Graphics();
+  clouds.label = 'clouds';
+  const time = 0;
   const revealed = new Set(state.revealed);
 
   // признаки в открытых областях
@@ -136,7 +152,7 @@ export function drawDynamic(layer: Container, state: GameState, p: { selected: s
     const x = r.x + 26, y = r.y - 18;
     g.ellipse(x, y, 13, 6).fill({ color: 0x3a3530 });
     g.poly([x + 10, y - 3, x + 19, y - 9, x + 17, y + 2]).fill({ color: 0x3a3530 });
-    g.circle(x + 18, y - 4, 25).stroke({ width: 2, color: 0xa3271f, alpha: 0.35 + 0.15 * Math.sin(p.time / 400) });
+    rings.circle(x + 18, y - 4, 25).stroke({ width: 2, color: 0xa3271f, alpha: 0.5 });
   }
   // сайгаки
   if (state.saiga && revealed.has(state.saiga.regionId)) {
@@ -164,12 +180,14 @@ export function drawDynamic(layer: Container, state: GameState, p: { selected: s
   for (let k = 0; k < flock; k++) g.ellipse(home.x + 24 + (k % 5) * 8, home.y + 14 + Math.floor(k / 5) * 7, 4, 3).fill({ color: 0xfbf6ec }).stroke({ width: 0.8, color: 0x6b5b45 });
   const horses = Math.min(6, state.herd.horse);
   for (let k = 0; k < horses; k++) g.ellipse(home.x - 34 - (k % 3) * 10, home.y + 14 + Math.floor(k / 3) * 8, 5, 3).fill({ color: 0x6b4a2e });
-  g.circle(home.x, home.y, 30 + 3 * Math.sin(p.time / 300)).stroke({ width: 3, color: 0xe0a63e, alpha: 0.8 });
+  const glow = new Graphics().circle(0, 0, 30).stroke({ width: 3, color: 0xe0a63e, alpha: 0.8 });
+  glow.label = 'glow';
+  glow.position.set(home.x, home.y);
   yurt(g, home.x, home.y, state.yurt === 0 ? 0.8 : 1 + state.yurt * 0.08, 0xfbf6ec, 0xa3271f);
-  for (let k = 0; k < 3; k++) {
-    const t = ((p.time / 1600 + k / 3) % 1);
-    g.circle(home.x + 4 + t * 10, home.y - 20 - t * 26, 3 + t * 5).fill({ color: 0xffffff, alpha: 0.5 * (1 - t) });
-  }
+  const smoke = new Container();
+  smoke.label = 'smoke';
+  smoke.position.set(home.x, home.y);
+  for (let k = 0; k < 3; k++) smoke.addChild(new Graphics().circle(0, 0, 5).fill({ color: 0xffffff }));
   // қыстау
   if (state.qystauRegion && state.qystauRegion !== state.regionId) {
     const q = regionById(state.qystauRegion);
@@ -179,12 +197,26 @@ export function drawDynamic(layer: Container, state: GameState, p: { selected: s
   for (const r of REGIONS) {
     if (revealed.has(r.id)) continue;
     g.poly(flat(r)).fill({ color: FOG, alpha: 0.94 });
-    for (let k = 0; k < 3; k++) {
-      const dx = Math.sin(p.time / 4000 + r.x * 0.01 + k) * 8;
-      g.circle(r.x - 25 + k * 25 + dx, r.y + (k % 2) * 10, 24).fill({ color: 0xffffff, alpha: 0.55 });
-    }
+    for (let k = 0; k < 3; k++) clouds.circle(r.x - 25 + k * 25 + Math.sin(r.x * 0.01 + k + time) * 8, r.y + (k % 2) * 10, 24).fill({ color: 0xffffff, alpha: 0.55 });
   }
   // выделение
   if (p.selected) g.poly(flat(regionById(p.selected))).stroke({ width: 4, color: 0xe0a63e });
-  layer.addChild(g);
+  layer.addChild(g, clouds, rings, glow, smoke);
+}
+
+/** Анимация без пересоздания объектов: свечение аула, дымок, пульс стай, дрейф облаков тумана. */
+export function animateDynamic(layer: Container, time: number): void {
+  const glow = layer.getChildByLabel('glow');
+  if (glow) glow.scale.set(1 + 0.1 * Math.sin(time / 300));
+  const rings = layer.getChildByLabel('rings');
+  if (rings) rings.alpha = 0.6 + 0.4 * Math.sin(time / 400);
+  const clouds = layer.getChildByLabel('clouds');
+  if (clouds) clouds.x = Math.sin(time / 4000) * 6;
+  const smoke = layer.getChildByLabel('smoke');
+  smoke?.children.forEach((c, k) => {
+    const t = (time / 1600 + k / 3) % 1;
+    c.position.set(4 + t * 10, -20 - t * 26);
+    c.scale.set(0.6 + t);
+    c.alpha = 0.5 * (1 - t);
+  });
 }

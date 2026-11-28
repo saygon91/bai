@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { pointInPolygon, regionById, REGIONS } from '../../engine/map';
 import type { GameState } from '../../engine/types';
 import { centerOn, clampCamera, isTap, screenToWorld, zoomAt, type Camera } from './camera';
-import { drawDynamic, drawTerrain } from './layers';
+import { animateDynamic, drawDynamic, drawTerrain } from './layers';
 
 interface Props {
   state: GameState;
@@ -48,7 +48,8 @@ export function MapView({ state, selected, path, onSelect }: Props) {
         drawTerrain(terrain, live.current.state);
         api.current = { redrawTerrain: () => drawTerrain(terrain, live.current.state) };
         app.ticker.add(() => {
-          drawDynamic(dynamic, live.current.state, { selected: live.current.selected, path: live.current.path, time: performance.now() });
+          drawDynamic(dynamic, live.current.state, { selected: live.current.selected, path: live.current.path });
+          animateDynamic(dynamic, performance.now());
         });
         app.renderer.on('resize', apply);
       });
