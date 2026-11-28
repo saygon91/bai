@@ -25,7 +25,7 @@ export function FeastPanel({ state, send }: { state: GameState; send(cmd: Comman
         <p className="note">{can.reason}</p>
       ) : (
         <>
-          <p className="note">Большой ас завершит ваш путь. Чем щедрее угощение и выше бедел, тем вернее удача.</p>
+          <p className="note">Ас по матери — главная веха жизни. Чем щедрее угощение и выше бедел, тем вернее удача.</p>
           <div className="feast-scales" role="radiogroup" aria-label="Размах аса">
             {(['modest', 'grand', 'great'] as const).map((sc) => {
               const ok = canHoldFeast(state, sc).ok;

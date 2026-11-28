@@ -72,3 +72,15 @@ test('удачный ас — веха и бедел, жизнь продолж�
 test('малай ас не даёт', () => {
   expect(canHoldFeast(ready({ phase: 'malai' })).ok).toBe(false);
 });
+
+test('ас по матери дают один раз', () => {
+  let s: GameState | null = null;
+  for (let seed = 1; seed < 200 && !s; seed++) {
+    const n = holdFeast(ready({ bedel: 90 }), 'modest', createRng(seed));
+    if (n.flags['feast:modest']) s = n;
+  }
+  const after = { ...s!, turn: s!.turn + 8, herd: { sheep: 2500, horse: 0, camel: 0, cow: 0 }, bedel: 90 };
+  const c = canHoldFeast(after);
+  expect(c.ok).toBe(false);
+  expect(c.reason).toMatch(/уже/);
+});

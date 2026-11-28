@@ -63,3 +63,32 @@ test('roundtrip v2 сохраняет мир, туман и зверей', () =>
   expect(r.wolves).toEqual(s.wolves);
   expect(JSON.parse(serialize(s)).v).toBe(2);
 });
+
+test('сохранение без новых полей v2 или с неизвестными id чинится, а не роняет ход', () => {
+  const s = good();
+  const broken = {
+    ...s,
+    wolves: [{ id: 'w', regionId: 'нет-такой', hunger: 0 }, { id: 'w2', regionId: 'arys', hunger: 0 }],
+    saiga: { regionId: 'нет-такой', size: 100 },
+    milestones: undefined,
+    knowledge: ['reeds', 'удалённый-признак'],
+    wells: ['нет-такой'],
+    zhutRegions: undefined,
+    world: { ...s.world, regions: { arys: s.world.regions.arys }, signs: { arys: ['reeds', 'удалённый'] } },
+  };
+  const r = deserialize(wrap(broken))!;
+  expect(r).not.toBeNull();
+  expect(r.wolves.map((w) => w.regionId)).toEqual(['arys']);
+  expect(r.saiga).toBeNull();
+  expect(r.milestones).toEqual([]);
+  expect(r.knowledge).toEqual(['reeds']);
+  expect(r.wells).toEqual([]);
+  expect(r.world.signs.arys).toEqual(['reeds']);
+  expect(Object.keys(r.world.regions).length).toBeGreaterThan(30);
+  let t = r;
+  for (let i = 0; i < 8; i++) {
+    while (t.pending.length) t = dispatch(t, { type: 'resolveEvent', choiceIndex: 1 });
+    t = dispatch(t, { type: 'endSeason' });
+  }
+  expect(t.turn).toBe(r.turn + 8);
+});

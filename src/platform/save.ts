@@ -1,5 +1,8 @@
 import { EVENTS } from '../content/events';
-import { hasRegion, regionById } from '../engine/map';
+import { hasRegion, regionById, REGIONS } from '../engine/map';
+import { generateWorld } from '../engine/world';
+import { SIGNS } from '../content/signs';
+import { ORIGINS } from '../content/origins';
 import { SEASONS, SPECIES, type GameState } from '../engine/types';
 
 export const SAVE_VERSION = 2;
@@ -44,7 +47,41 @@ function sanitize(s: GameState): GameState {
   const qystauRegion = ok(s.qystauRegion) ? s.qystauRegion : null;
   const revealed = [...new Set([...s.revealed.filter(hasRegion), regionId, ...regionById(regionId).neighbors])];
   const scouted = s.scouted.filter(hasRegion);
-  return { ...s, pending, regionId, masterRegion, qystauRegion, revealed, scouted };
+  const arr = <T,>(x: T[] | undefined): T[] => (Array.isArray(x) ? x : []);
+  const signIds = new Set(SIGNS.map((x) => x.id));
+  // мир: недостающие области достраиваются из того же сида, неизвестные признаки отбрасываются
+  const fresh = generateWorld(s.seed);
+  const regions = { ...fresh.regions };
+  const signs = { ...fresh.signs };
+  for (const r of REGIONS) {
+    const h = isObj(s.world?.regions) ? (s.world.regions as Record<string, unknown>)[r.id] : undefined;
+    if (isObj(h) && isObj(h.grass) && typeof h.groundwater === 'number') regions[r.id] = h as unknown as GameState['world']['regions'][string];
+    const sg = isObj(s.world?.signs) ? (s.world.signs as Record<string, unknown>)[r.id] : undefined;
+    if (Array.isArray(sg)) signs[r.id] = sg.filter((id): id is string => typeof id === 'string' && signIds.has(id));
+  }
+  const wolves = arr(s.wolves).filter((w) => isObj(w) && typeof w.regionId === 'string' && ok(w.regionId) && typeof w.hunger === 'number');
+  const saiga = isObj(s.saiga) && ok((s.saiga as { regionId: string }).regionId) ? s.saiga : null;
+  const origin = ORIGINS.some((o) => o.id === s.origin) ? s.origin : 'orphan';
+  return {
+    ...s,
+    pending,
+    regionId,
+    masterRegion,
+    qystauRegion,
+    revealed,
+    scouted,
+    world: { regions, signs },
+    wolves,
+    saiga,
+    origin,
+    milestones: arr(s.milestones).filter((m) => typeof m === 'string'),
+    knowledge: arr(s.knowledge).filter((k) => signIds.has(k)),
+    wells: arr(s.wells).filter((id) => ok(id)),
+    zhutRegions: arr(s.zhutRegions).filter((id) => ok(id)),
+    dogs: ([0, 1, 2, 3] as const).includes(s.dogs) ? s.dogs : 0,
+    berkutchi: s.berkutchi === true,
+    lastReport: isObj(s.lastReport) ? s.lastReport : null,
+  };
 }
 
 /** null — нет сохранения, оно битое или старой версии. */

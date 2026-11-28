@@ -3,7 +3,7 @@ import { dispatch, newGame } from '../engine/game';
 import { GameError, type Command, type GameState } from '../engine/types';
 import { deserialize, serialize } from '../platform/save';
 import { createStore } from '../platform/storage';
-import { EMPTY_LEGACY, loadLegacy, recordLife, saveLegacy, type Legacy } from '../platform/legacy';
+import { EMPTY_LEGACY, loadLegacy, mergeLegacy, recordLife, saveLegacy, type Legacy } from '../platform/legacy';
 import type { OriginId } from '../content/origins';
 
 export interface GameApi {
@@ -38,11 +38,15 @@ export function useGame(): GameApi {
     const key = `${state.seed}:${state.turn}`;
     if (recorded.current === key) return;
     recorded.current = key;
-    setLegacy((l) => {
-      const next = recordLife(l, state);
-      void saveLegacy(next);
-      return next;
-    });
+    // перед записью перечитать хранилище и слить: облако могло не ответить при запуске
+    const ended = state;
+    void loadLegacy().then((fresh) =>
+      setLegacy((l) => {
+        const next = recordLife(mergeLegacy(fresh, l), ended);
+        void saveLegacy(next);
+        return next;
+      }),
+    );
   }, [state]);
 
   useEffect(() => {

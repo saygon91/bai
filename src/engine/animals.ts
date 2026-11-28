@@ -112,3 +112,11 @@ export function hunt(state: GameState, rng: Rng): GameState {
   if (s.herd.horse > 0 && rng.chance(0.1)) s = addLog({ ...s, herd: addHerd(s.herd, { horse: -1 }) }, ANIMAL_MSG.huntHorse);
   return s;
 }
+
+/** Что игрок знает о волках в области: видимая стая рядом, логово (если разведано) или спокойно. */
+export function regionWolfInfo(state: GameState, regionId: string): 'pack' | 'den' | 'calm' {
+  const seen = visibleWolves(state);
+  if (seen.some((id) => id === regionId || regionById(regionId).neighbors.includes(id))) return 'pack';
+  if (state.scouted.includes(regionId) && state.world.regions[regionId]?.wolfDen) return 'den';
+  return 'calm';
+}

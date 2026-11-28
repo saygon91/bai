@@ -19,6 +19,7 @@ export const FEAST_COST: Record<FeastScale, number> = { modest: 300, grand: 600,
 
 export function canHoldFeast(state: GameState, scale?: FeastScale): { ok: boolean; reason?: string } {
   if (state.phase !== 'own') return { ok: false, reason: 'Ас даёт хозяин, а не малай' };
+  if (['modest', 'grand', 'great'].some((k) => state.flags[`feast:${k}`])) return { ok: false, reason: 'Ас по матери уже дан — о нём помнит вся степь' };
   const m = mother(state);
   if (m.alive || m.deathTurn === null) return { ok: false, reason: 'Ас — поминальное угощение. Мать, слава Богу, жива' };
   if (state.turn - m.deathTurn < FEAST_WAIT_TURNS) return { ok: false, reason: 'Ас дают через год после смерти' };

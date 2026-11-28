@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { makeState } from '../engine/testState';
-import { EMPTY_LEGACY, loadLegacy, parseLegacy, recordLife, saveLegacy } from './legacy';
+import { EMPTY_LEGACY, loadLegacy, mergeLegacy, parseLegacy, recordLife, saveLegacy } from './legacy';
 import { localStore } from './storage';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -32,4 +32,21 @@ test('наследие хранится отдельно от сохранени
   await saveLegacy(l, null);
   await expect(loadLegacy(null)).resolves.toEqual(l);
   await expect(localStore().load()).resolves.toBe('партия');
+});
+
+test('битые записи шежіре и неизвестные признаки отбрасываются', () => {
+  const good = { name: 'А', origin: 'orphan', bornYear: -16, age: 40, milestones: ['bai'], outcome: 'retired', peakValue: 10 };
+  const l = parseLegacy(JSON.stringify({ version: 1, knowledge: ['reeds', 'нет'], unlockedOrigins: ['orphan'], shezhire: [null, { name: 'Б' }, good] }));
+  expect(l.shezhire).toEqual([good]);
+  expect(l.knowledge).toEqual(['reeds']);
+});
+
+test('слияние наследия не теряет жизни и знания', () => {
+  const rec = (name: string) => ({ name, origin: 'orphan' as const, bornYear: -16, age: 40, milestones: [], outcome: 'retired' as const, peakValue: 10 });
+  const a = { ...EMPTY_LEGACY, knowledge: ['reeds'], shezhire: [rec('А'), rec('Б')] };
+  const b = { ...EMPTY_LEGACY, knowledge: ['tracks'], unlockedOrigins: ['orphan', 'herder'] as const, shezhire: [rec('Б'), rec('В')] };
+  const m = mergeLegacy(a, { ...b, unlockedOrigins: [...b.unlockedOrigins] });
+  expect(m.shezhire.map((r) => r.name)).toEqual(['А', 'Б', 'В']);
+  expect(m.knowledge.sort()).toEqual(['reeds', 'tracks']);
+  expect(m.unlockedOrigins.sort()).toEqual(['herder', 'orphan']);
 });

@@ -1,5 +1,5 @@
 import { SIGNS } from '../../content/signs';
-import { wolfPressure } from '../../engine/animals';
+import { regionWolfInfo } from '../../engine/animals';
 import { grassNow } from '../../engine/climate';
 import { herdValue } from '../../engine/herd';
 import { regionById } from '../../engine/map';
@@ -64,7 +64,7 @@ export function RegionPanel({ state, regionId, send, onClose, onOpenAul }: { sta
           <dt>Вода</dt>
           <dd>{WATER_RU[info.hidden.water]}</dd>
           <dt>Волки</dt>
-          <dd>{wolfPressure(state, regionId) > 0 ? 'стая рядом' : info.hidden.wolfDen ? 'здесь логово' : 'спокойно'}</dd>
+          <dd>{{ pack: 'стая рядом', den: 'здесь логово', calm: 'спокойно' }[regionWolfInfo(state, regionId)]}</dd>
         </dl>
       )}
       <Signs state={state} regionId={regionId} send={send} />

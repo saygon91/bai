@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { applyAction, listActions } from './actions';
-import { moveAnimals, spawnAnimals, visibleWolves, wolfPressure, wolfTracks } from './animals';
+import { moveAnimals, regionWolfInfo, spawnAnimals, visibleWolves, wolfPressure, wolfTracks } from './animals';
 import { regionById, stepsBetween, within } from './map';
 import { createRng } from './rng';
 import { makeState } from './testState';
@@ -71,4 +71,12 @@ test('охота рядом с сайгаками даёт еду', () => {
   const n = applyAction(s, 'hunt', undefined, createRng(1));
   expect(n.stock.food).toBeGreaterThan(0);
   expect(n.saiga!.size).toBeLessThan(300);
+});
+
+test('сведения о волках в области не выдают скрытых стай', () => {
+  const far = within('arys', 4).find((id) => stepsBetween('arys', id) === 4)!;
+  const s = makeState({ wolves: [{ id: 'w', regionId: far, hunger: 0 }], scouted: ['arys', far] });
+  expect(regionWolfInfo(s, far)).not.toBe('pack'); // стая есть, но её не видно
+  const near = regionById('arys').neighbors.find((id) => regionById(id).passable)!;
+  expect(regionWolfInfo({ ...s, wolves: [{ id: 'w', regionId: near, hunger: 0 }], dogs: 3 }, near)).toBe('pack'); // собаки не прячут стаю
 });
