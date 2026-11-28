@@ -55,3 +55,21 @@ export const COURTSHIP_MIN_AGE = 18;
 export const BRIDE_PRICE_MIN = 40;
 export const BRIDE_PRICE_MAX = 120;
 export const NOBLE_PRICE_MULT = 1.5;
+
+/** Действия хозяйства. */
+export const TRADE_LOSS = 0.1;
+export const HAY_PER_WORKER = 40;
+export const FELT_PER_ACTION = 12;
+export const WOOL_PER_SHEEP = 0.08;
+export const FOOD_PER_PERSON = 6;
+export const QYSTAU_COST = [0, 30, 120, 400] as const;
+export const HERDER_WAGE = 12;
+export const GUEST_COST = 2;
+export const DECOR_FELT = 4;
+export const DECOR_WOOL = 4;
+export const DECOR_BEDEL = 3;
+export const DECOR_BEDEL_CRAFT = 5;
+/** Малаи. */
+export const MALAI_LEAVE_HERD = 20;
+export const MALAI_MAX_SEASONS = 8;
+export const RUIN_PER_PERSON = 2;
