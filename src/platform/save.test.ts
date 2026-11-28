@@ -40,11 +40,12 @@ test('неизвестный сезон, фаза или нечисловые з
   expect(deserialize(wrap({ ...s, stock: { ...s.stock, hay: 'много' } }))).toBeNull();
 });
 
-test('неизвестные карточки и урочища выбрасываются, игра не застревает', () => {
-  const s = { ...good(), phase: 'own' as const, season: 'summer' as const, pending: [{ cardId: 'удалённая' }], pastureOptions: ['нет-такого'], pastureId: 'нет-такого' };
+test('неизвестные карточки и области выбрасываются, игра не застревает', () => {
+  const s = { ...good(), phase: 'own' as const, season: 'summer' as const, pending: [{ cardId: 'удалённая' }], regionId: 'нет-такой', qystauRegion: 'тоже-нет' };
   const r = deserialize(wrap(s))!;
   expect(r.pending).toEqual([]);
-  expect(r.pastureId).toBeNull();
-  expect(r.pastureOptions.length).toBeGreaterThan(0);
-  expect(() => dispatch(r, { type: 'choosePasture', pastureId: r.pastureOptions[0] })).not.toThrow();
+  expect(r.regionId).toBe('arys');
+  expect(r.qystauRegion).toBeNull();
+  expect(r.revealed).toContain('arys');
+  expect(() => dispatch(r, { type: 'endSeason' })).not.toThrow();
 });

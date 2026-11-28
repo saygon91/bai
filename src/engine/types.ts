@@ -91,8 +91,6 @@ export interface GameState {
   /** предметы убранства юрты */
   decor: number;
   hiredHerders: number;
-  pastureOptions: string[];
-  pastureId: string | null;
   actionsLeft: number;
   weather: Weather;
   malai: { seasonsServed: number; favor: number } | null;
@@ -110,6 +108,10 @@ export interface GameState {
   world: World;
   /** где сейчас аул */
   regionId: string;
+  /** своё зимовье; null — ещё не выбрано */
+  qystauRegion: string | null;
+  /** где стоит аул бая Есіма */
+  masterRegion: string;
   /** области, открытые от тумана */
   revealed: string[];
   /** области, чьи скрытые свойства известны */
@@ -157,6 +159,10 @@ export type ActionId =
 
 export interface ScoutParams {
   regionId: string;
+  /** своё зимовье; null — ещё не выбрано */
+  qystauRegion: string | null;
+  /** где стоит аул бая Есіма */
+  masterRegion: string;
 }
 
 export interface ElderParams {
@@ -179,7 +185,8 @@ export type ActionParams = TradeParams | SogymParams | ScoutParams | ElderParams
 export type FeastScale = 'modest' | 'grand' | 'great';
 
 export type Command =
-  | { type: 'choosePasture'; pastureId: string }
+  | { type: 'migrate'; regionId: string }
+  | { type: 'setQystau' }
   | { type: 'action'; action: ActionId; params?: ActionParams }
   | { type: 'marry'; brideId: string }
   | { type: 'resolveEvent'; choiceIndex: number }

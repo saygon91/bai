@@ -62,7 +62,7 @@ function SogymForm({ state, onDo }: { state: GameState; onDo(cmd: Command): void
 export function Deeds({ state, send, extra }: { state: GameState; send(cmd: Command): void; extra?: ReactNode }) {
   const [open, setOpen] = useState<ActionId | null>(null);
   const actions = listActions(state);
-  const needPasture = state.phase === 'own' && !state.pastureId;
+  const needPasture = false;
   const doIt = (cmd: Command) => {
     send(cmd);
     setOpen(null);

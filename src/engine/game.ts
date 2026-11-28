@@ -6,7 +6,7 @@ import { drawEvents, resolveEvent } from './events';
 import { holdFeast } from './feast';
 import { herdValue } from './herd';
 import { addLog } from './log';
-import { canMigrate, pastureById } from './pastures';
+import { migrate, setQystau } from './migration';
 import { children, hero, wife } from './people';
 import { createRng, seedFrom } from './rng';
 import { beginSeason, endSeason } from './season';
@@ -50,8 +50,6 @@ export function newGame(p: { seed: number; heroName: string; heroRu: string }): 
     qystau: 0,
     decor: 0,
     hiredHerders: 0,
-    pastureOptions: [],
-    pastureId: null,
     actionsLeft: 0,
     // в первый год жұта не бывает: игрок ещё ничего не успел
     weather: rollYearWeather(rng, 'zhut'),
@@ -65,7 +63,9 @@ export function newGame(p: { seed: number; heroName: string; heroRu: string }): 
     log: [],
     outcome: null,
     world: generateWorld(seed),
-    regionId: rng.pick(START_REGIONS),
+    regionId: '',
+    qystauRegion: null,
+    masterRegion: '',
     revealed: [],
     scouted: [],
     knowledge: [],
@@ -76,7 +76,8 @@ export function newGame(p: { seed: number; heroName: string; heroRu: string }): 
     dogs: 0,
     berkutchi: false,
   };
-  s = revealAround({ ...s, scouted: [s.regionId] }, s.regionId);
+  const start = rng.pick(START_REGIONS);
+  s = revealAround({ ...s, regionId: start, masterRegion: start, scouted: [start] }, start);
   s = spawnAnimals(s, rng);
   s = addLog(s, MSG2.intro);
   s = drawEvents(beginSeason(s, rng), rng);
@@ -89,17 +90,12 @@ export function dispatch(state: GameState, cmd: Command): GameState {
   const rng = createRng(state.rng);
   let next: GameState;
   switch (cmd.type) {
-    case 'choosePasture': {
-      if (state.phase !== 'own') throw new GameError('Стоянку выбирает бай Есім');
-      if (!state.pastureOptions.includes(cmd.pastureId)) throw new GameError('Такой стоянки нет');
-      const pasture = pastureById(cmd.pastureId);
-      if (pasture) {
-        const m = canMigrate(state, pasture);
-        if (!m.ok) throw new GameError(m.reason!);
-      }
-      next = { ...state, pastureId: cmd.pastureId };
+    case 'migrate':
+      next = { ...migrate(state, cmd.regionId), actionsLeft: state.actionsLeft - 1 };
       break;
-    }
+    case 'setQystau':
+      next = setQystau(state);
+      break;
     case 'action':
       next = applyAction(state, cmd.action, cmd.params, rng);
       break;
@@ -117,7 +113,6 @@ export function dispatch(state: GameState, cmd: Command): GameState {
       next = { ...next, actionsLeft: next.actionsLeft - 1 };
       break;
     case 'endSeason':
-      if (state.phase === 'own' && !state.pastureId) throw new GameError('Сначала выберите стоянку');
       next = endSeason(state, rng);
       break;
   }

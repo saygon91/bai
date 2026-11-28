@@ -57,3 +57,9 @@ export const ANIMAL_MSG = {
   hunt: (food: number) => `Охота на сайгаков удалась: мяса хватит на ${food} овец.`,
   huntHorse: 'На охоте конь сломал ногу в сусличьей норе.',
 } as const;
+
+export const MIGRATION_MSG = {
+  moved: (name: string) => `Разобрали юрту, навьючили скарб и перекочевали: ${name}.`,
+  qystauSet: (name: string) => `Здесь будет наш қыстау: ${name}. Каждую зиму будем возвращаться сюда.`,
+  qystauMoved: (name: string) => `Перенесли зимовье: ${name}. Қора и землянку придётся строить заново.`,
+} as const;

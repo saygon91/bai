@@ -27,7 +27,7 @@ export function App() {
 
   // новый сезон в своём хозяйстве — сразу к выбору стоянки
   useEffect(() => {
-    if (state && state.phase === 'own' && !state.pastureId && state.pending.length === 0) setTab('nomad');
+    if (state && state.phase === 'own' && state.pending.length === 0 && state.season !== 'winter') setTab('nomad');
   }, [state?.turn, state?.phase, state?.pending.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -47,7 +47,7 @@ export function App() {
         {tab === 'family' && <Family state={state} send={game.send} />}
         {tab === 'deeds' && <Deeds state={state} send={game.send} extra={<FeastPanel state={state} send={game.send} />} />}
       </main>
-      <TabBar tab={tab} onTab={setTab} badges={{ nomad: state.phase === 'own' && !state.pastureId, family: !!state.courtship }} />
+      <TabBar tab={tab} onTab={setTab} badges={{ family: !!state.courtship }} />
       <EventLayer state={state} send={game.send} />
       {game.error && (
         <div className="toast" role="status">

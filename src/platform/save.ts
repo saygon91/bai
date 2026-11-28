@@ -1,6 +1,5 @@
 import { EVENTS } from '../content/events';
-import { PASTURES } from '../content/pastures';
-import { QYSTAU_ID } from '../engine/pastures';
+import { hasRegion, regionById } from '../engine/map';
 import { SEASONS, SPECIES, type GameState } from '../engine/types';
 
 export const SAVE_VERSION = 1;
@@ -31,20 +30,21 @@ function looksLikeState(s: unknown): s is GameState {
   if (!['hay', 'food', 'wool', 'felt'].every((k) => Number.isFinite((s.stock as Record<string, unknown>)[k]))) return false;
   const roles = Object.values(s.people).map((p) => (isObj(p) ? p.role : null));
   if (!roles.includes('hero') || !roles.includes('mother')) return false;
-  if (!Array.isArray(s.pastureOptions) || !isObj(s.flags) || !isObj(s.cardCooldown) || !isObj(s.stats)) return false;
+  if (typeof s.regionId !== 'string' || !Array.isArray(s.revealed) || !Array.isArray(s.scouted) || !isObj(s.world) || !isObj(s.flags) || !isObj(s.cardCooldown) || !isObj(s.stats)) return false;
   return true;
 }
 
-/** Выбрасывает id, которых больше нет в контенте (после правки текстов), чтобы игра не застряла. */
+/** Выбрасывает id, которых больше нет в контенте (после правки текстов или карты), чтобы игра не застряла. */
 function sanitize(s: GameState): GameState {
   const pending = s.pending.filter((p) => EVENTS.some((c) => c.id === p.cardId));
-  const known = (id: string) => id === QYSTAU_ID || PASTURES.some((p) => p.id === id);
-  let pastureOptions = s.pastureOptions.filter(known);
-  if (s.phase === 'own' && s.season !== 'winter' && pastureOptions.length === 0) {
-    pastureOptions = [PASTURES.find((p) => p.season === s.season && p.distance === 1)!.id];
-  }
-  const pastureId = s.pastureId && known(s.pastureId) ? s.pastureId : null;
-  return { ...s, pending, pastureOptions, pastureId };
+  const fallback = 'arys';
+  const ok = (id: string | null) => id !== null && hasRegion(id) && regionById(id).passable;
+  const regionId = ok(s.regionId) ? s.regionId : fallback;
+  const masterRegion = ok(s.masterRegion) ? s.masterRegion : regionId;
+  const qystauRegion = ok(s.qystauRegion) ? s.qystauRegion : null;
+  const revealed = [...new Set([...s.revealed.filter(hasRegion), regionId, ...regionById(regionId).neighbors])];
+  const scouted = s.scouted.filter(hasRegion);
+  return { ...s, pending, regionId, masterRegion, qystauRegion, revealed, scouted };
 }
 
 /** null — нет сохранения, оно битое или старой версии. */

@@ -7,6 +7,7 @@ import { regionById, REGIONS } from './map';
 import type { Rng } from './rng';
 import { SPECIES, type GameState, type Severity } from './types';
 import { hayNeeded, winterLossRates } from './weather';
+import { winterSetup } from './migration';
 
 export interface RegionClimate {
   green: number;
@@ -85,7 +86,7 @@ export function severityBelief(state: GameState): Record<Severity, number> {
 /** Ожидаемые зимние потери на текущей стоянке (в головах). */
 export function forecastWinterLoss(state: GameState): { sheep: number; total: number; reasons: string[] } {
   const belief = severityBelief(state);
-  const p = { hay: state.stock.hay, qystau: state.qystau };
+  const p = winterSetup(state);
   let sheep = 0;
   let total = 0;
   for (const sev of SEVERITIES) {
@@ -94,8 +95,8 @@ export function forecastWinterLoss(state: GameState): { sheep: number; total: nu
     total += belief[sev] * SPECIES.reduce((a, sp) => a + state.herd[sp] * rates[sp], 0);
   }
   const reasons: string[] = [];
-  if (state.stock.hay < hayNeeded(state.herd)) reasons.push(FORECAST_MSG.noHay);
-  if (state.qystau === 0) reasons.push(FORECAST_MSG.noQystau);
+  if (p.hay < hayNeeded(state.herd)) reasons.push(FORECAST_MSG.noHay);
+  if (p.qystau === 0) reasons.push(FORECAST_MSG.noQystau);
   if (state.herd.sheep > 0 && state.herd.horse < state.herd.sheep * HORSE_RATIO) reasons.push(FORECAST_MSG.noHorses);
   const omen = state.weather.omenId ? OMENS.find((o) => o.id === state.weather.omenId) : null;
   if (omen) reasons.push(FORECAST_MSG.omen(SEVERITY_RU[omen.points]));

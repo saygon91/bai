@@ -5,7 +5,10 @@ import { FOOD_PER_PERSON, HORSE_RATIO } from './balance';
 import { canHoldFeast } from './feast';
 import { dispatch, newGame } from './game';
 import { herdCapacity, herdersAvailable, herdValue } from './herd';
-import { canMigrate, pastureById } from './pastures';
+import { pathTo, reachable, setQystauReason } from './migration';
+import { grassNow } from './climate';
+import { wolfPressure } from './animals';
+import { ACTIONS_OWN } from './balance';
 import { livingFamily } from './people';
 import { SPECIES, type ActionId, type Command, type GameState, type SogymParams, type TradeParams } from './types';
 import { hayNeeded } from './weather';
@@ -19,13 +22,19 @@ function pickCommand(s: GameState): Command {
     const bride = s.courtship.find((b) => b.allowed && b.price <= herdValue(s.herd) * 0.5);
     if (bride) return { type: 'marry', brideId: bride.id };
   }
-  if (s.phase === 'own' && !s.pastureId) {
-    const value = herdValue(s.herd);
-    const best = s.pastureOptions
-      .map((id) => pastureById(id)!)
-      .filter((p) => canMigrate(s, p).ok)
-      .sort((a, b) => Math.min(b.grass, value * 1.2) * (1 - b.wolves) - Math.min(a.grass, value * 1.2) * (1 - a.wolves))[0];
-    return { type: 'choosePasture', pastureId: (best ?? pastureById(s.pastureOptions[0])!).id };
+  if (s.phase === 'own' && s.actionsLeft > 0 && s.season !== 'winter') {
+    if (s.season === 'autumn' && setQystauReason(s) === null && !s.qystauRegion) return { type: 'setQystau' };
+    const canGo = new Set(reachable(s));
+    if (s.season === 'autumn' && s.qystauRegion && s.regionId !== s.qystauRegion) {
+      const path = pathTo(s, s.qystauRegion);
+      const step = path?.slice(1).reverse().find((id) => canGo.has(id));
+      if (step) return { type: 'migrate', regionId: step };
+    }
+    if (s.actionsLeft === ACTIONS_OWN && s.season !== 'autumn') {
+      const score = (id: string) => grassNow(s, id) * (1 - 0.5 * wolfPressure(s, id));
+      const best = [...canGo].reduce<string | null>((a, id) => (a === null || score(id) > score(a) ? id : a), null);
+      if (best && score(best) > score(s.regionId) * 1.2) return { type: 'migrate', regionId: best };
+    }
   }
   if (s.actionsLeft > 0 && s.season !== 'winter') {
     for (const scale of ['grand', 'modest'] as const) if (canHoldFeast(s, scale).ok) return { type: 'holdFeast', scale };

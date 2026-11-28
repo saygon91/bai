@@ -1,5 +1,4 @@
 import { MSG2 } from '../content/messages';
-import { pastureById, pastureOptions, QYSTAU_ID, grassFactor } from './pastures';
 import { checkRuin } from './actions';
 import {
   ACTIONS_MALAI,
@@ -19,7 +18,8 @@ import { heroAge, livingFamily, mother, motherDiesThisYear, rollBirth } from './
 import type { Rng } from './rng';
 import type { GameState, Season } from './types';
 import { hayNeeded, omenFor, rollYearWeather, winterLosses } from './weather';
-import { regionSeverity, rollZhutRegions } from './climate';
+import { grassNow, regionSeverity, rollZhutRegions } from './climate';
+import { masterMove, winterSetup } from './migration';
 import { moveAnimals, wolfPressure } from './animals';
 
 const NEXT: Record<Season, Season> = { spring: 'summer', summer: 'autumn', autumn: 'winter', winter: 'spring' };
@@ -29,10 +29,9 @@ function shear(state: GameState, rng: Rng): GameState {
 }
 
 function grazing(state: GameState, rng: Rng): GameState {
-  const pasture = state.pastureId ? pastureById(state.pastureId) : undefined;
-  if (!pasture) return state;
   const value = herdValue(state.herd);
-  const g = grassFactor(pasture, value);
+  // малай пасёт своих при байском стаде — трава на него не в счёт; зимой стадо кормится сеном
+  const g = state.season === 'winter' || state.phase === 'malai' || value === 0 ? 1 : Math.min(1, grassNow(state, state.regionId) / value);
   const understaffed = state.phase === 'malai' || value === 0 ? 0 : Math.max(0, 1 - herdCapacity(herdersAvailable(state)) / value);
   let s: GameState = {
     ...state,
@@ -59,14 +58,13 @@ function autumn(state: GameState, rng: Rng): GameState {
 function winter(state: GameState, rng: Rng): GameState {
   let s = state;
   const malai = s.phase === 'malai';
-  // малай зимует при байском стаде: сено и зимовье бая
-  const hay = malai ? hayNeeded(s.herd) : s.stock.hay;
+  const { hay, qystau } = winterSetup(s);
   const severity = regionSeverity(s, s.regionId);
-  const losses = winterLosses(s.herd, { severity, hay, qystau: malai ? 2 : s.qystau }, rng);
+  const losses = winterLosses(s.herd, { severity, hay, qystau }, rng);
   s = { ...s, herd: addHerd(s.herd, losses) };
   if (severity === 'zhut') s = addLog({ ...s, stats: { ...s.stats, zhutCount: s.stats.zhutCount + 1 } }, MSG2.zhut);
   if (!malai) {
-    s = { ...s, stock: { ...s.stock, hay: Math.max(0, s.stock.hay - hayNeeded(state.herd)) } };
+    if (hay > 0) s = { ...s, stock: { ...s.stock, hay: Math.max(0, s.stock.hay - hayNeeded(state.herd)) } };
     const need = FOOD_PER_PERSON * livingFamily(s).length;
     if (s.stock.food >= need) {
       s = { ...s, stock: { ...s.stock, food: s.stock.food - need } };
@@ -90,18 +88,10 @@ function newYear(state: GameState, rng: Rng): GameState {
   return s;
 }
 
-/** Расставляет стоянку и действия на начало сезона. */
+/** Начало сезона: бай Есім кочует (малай — с ним), дела сезона по фазе. */
 export function beginSeason(state: GameState, rng: Rng): GameState {
-  const options = pastureOptions(state.season, rng);
-  if (state.phase === 'malai') {
-    return { ...state, actionsLeft: ACTIONS_MALAI, pastureOptions: [], pastureId: state.season === 'winter' ? QYSTAU_ID : rng.pick(options) };
-  }
-  return {
-    ...state,
-    actionsLeft: ACTIONS_OWN,
-    pastureOptions: options,
-    pastureId: state.season === 'winter' ? QYSTAU_ID : null,
-  };
+  const s = masterMove(state, rng);
+  return { ...s, actionsLeft: s.phase === 'malai' ? ACTIONS_MALAI : ACTIONS_OWN };
 }
 
 export function endSeason(state: GameState, rng: Rng): GameState {
