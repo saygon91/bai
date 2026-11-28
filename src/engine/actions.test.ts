@@ -113,3 +113,17 @@ test('без разорения ничего не меняется', () => {
   const s = makeState({ phase: 'own', herd: herd({ sheep: 30 }) });
   expect(checkRuin(s)).toBe(s);
 });
+
+test('мелкие платежи идут овцами: угощение не забирает единственного верблюда', () => {
+  const s = makeState({ season: 'summer', yurt: 2, herd: herd({ sheep: 20, camel: 1, horse: 2 }) });
+  const n = applyAction(s, 'hostGuests', undefined, createRng(1));
+  expect(n.herd.camel).toBe(1);
+  expect(n.herd.horse).toBe(2);
+  expect(n.herd.sheep).toBe(12);
+});
+
+test('юрта в 4 қанат оплачивается овцами, а не верблюдом', () => {
+  const s = makeState({ season: 'summer', herd: herd({ sheep: 15, camel: 1 }), stock: { hay: 0, food: 0, wool: 0, felt: 10 } });
+  const n = applyAction(s, 'buildYurt', undefined, createRng(1));
+  expect(n.herd).toEqual(herd({ sheep: 5, camel: 1 }));
+});

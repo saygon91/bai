@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { canStartCourtship, courtshipCandidates, marry } from './courtship';
+import { canStartCourtship, courtshipCandidates, marry, payInHeads } from './courtship';
 import { herdValue } from './herd';
 import { wife } from './people';
 import { createRng } from './rng';
@@ -64,4 +64,12 @@ test('сватовство: от 18 лет, своё хозяйство, юрт�
   const ok = canStartCourtship(makeState({ year: 2, yurt: 1 }));
   expect(ok).toEqual({ ok: true });
   expect(canStartCourtship(makeState({ year: 2, yurt: 0 })).reason).toBeTruthy();
+});
+
+test('payInHeads: мелкий платёж — сначала овцы, крупный — сначала крупный скот; переплата самой дешёвой головой', () => {
+  const h = { sheep: 10, horse: 2, camel: 1, cow: 1 };
+  expect(payInHeads(h, 5)).toEqual({ sheep: 5, horse: 2, camel: 1, cow: 1 });
+  expect(payInHeads(h, 12, 'large')).toEqual({ sheep: 10, horse: 2, camel: 0, cow: 0 }); // верблюд 8 + корова 4
+  // овец не хватает: 10 овец + корова (4) = 14 ≥ 13, переплата 1
+  expect(payInHeads(h, 13)).toEqual({ sheep: 0, horse: 2, camel: 1, cow: 0 });
 });

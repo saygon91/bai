@@ -39,7 +39,7 @@ export function holdFeast(state: GameState, scale: FeastScale, rng: Rng): GameSt
   const c = canHoldFeast(state, scale);
   if (!c.ok) throw new GameError(c.reason!);
   const chance = feastChance(state, scale);
-  const paid: GameState = { ...state, herd: payInHeads(state.herd, FEAST_COST[scale]) };
+  const paid: GameState = { ...state, herd: payInHeads(state.herd, FEAST_COST[scale], 'large') };
   if (rng.chance(chance)) {
     return addLog(
       {

@@ -7,8 +7,13 @@ import type { Rng } from './rng';
 import { GameError, type Bride, type GameState, type Herd, type Species, type Trait } from './types';
 
 const BRIDE_TRAITS: Trait[] = ['hardworking', 'craftswoman', 'healer', 'noble'];
-/** Порядок оплаты: сначала крупный скот (так и платят қалың мал), отару с приплодом берегут. */
-const PAY_ORDER: Species[] = ['camel', 'horse', 'cow', 'sheep'];
+/** От дешёвой головы к дорогой. */
+const CHEAP_FIRST: Species[] = ['sheep', 'cow', 'horse', 'camel'];
+/**
+ * 'small' — обычные платежи (гости, юрта, пастух, голод): сначала овцы, верблюдов и лошадей берегут.
+ * 'large' — қалың мал и ас: их по обычаю платят крупным скотом, отару с приплодом берегут.
+ */
+export type PayOrder = 'small' | 'large';
 
 export function canStartCourtship(state: GameState): { ok: boolean; reason?: string } {
   if (state.phase !== 'own') return { ok: false, reason: 'Малаю не до сватовства — сначала своё хозяйство' };
@@ -31,19 +36,19 @@ export function courtshipCandidates(state: GameState, rng: Rng): Bride[] {
   });
 }
 
-/** Списывает стоимость `price` (в овцах) целыми головами, сначала крупным скотом. Переплата меньше одной головы. */
-export function payInHeads(herd: Herd, price: number): Herd {
+/** Списывает стоимость `price` (в овцах) целыми головами. Переплата меньше одной головы. */
+export function payInHeads(herd: Herd, price: number, order: PayOrder = 'small'): Herd {
   if (herdValue(herd) < price) throw new GameError('Не хватает скота');
   let rest = price;
   const delta: Partial<Herd> = {};
-  for (const s of PAY_ORDER) {
+  for (const s of order === 'small' ? CHEAP_FIRST : [...CHEAP_FIRST].reverse()) {
     const n = Math.min(herd[s], Math.floor(rest / SHEEP_VALUE[s]));
     delta[s] = -n;
     rest -= n * SHEEP_VALUE[s];
   }
   if (rest > 0) {
     // переплата — самой дешёвой из оставшихся голов
-    const s = [...PAY_ORDER].reverse().find((sp) => herd[sp] + (delta[sp] ?? 0) > 0)!;
+    const s = CHEAP_FIRST.find((sp) => herd[sp] + (delta[sp] ?? 0) > 0)!;
     delta[s] = (delta[s] ?? 0) - 1;
   }
   return addHerd(herd, delta);
@@ -57,7 +62,7 @@ export function marry(state: GameState, brideId: string): GameState {
   const id = `p${state.nextId}`;
   return {
     ...state,
-    herd: payInHeads(state.herd, bride.price),
+    herd: payInHeads(state.herd, bride.price, 'large'),
     nextId: state.nextId + 1,
     people: {
       ...state.people,

@@ -47,6 +47,8 @@ function pickCommand(s: GameState): Command {
       const give = Math.min(Math.floor(s.herd.sheep * 0.3), Math.ceil((horseDeficit * 6) / 0.9));
       if (give >= 7) return act('trade', { give: 'sheep', count: give, get: 'horse' });
     }
+    const horseSurplus = s.herd.horse - Math.ceil(s.herd.sheep * HORSE_RATIO * 1.5) - 2;
+    if (avail.has('trade') && horseSurplus >= 2) return act('trade', { give: 'horse', count: horseSurplus, get: 'sheep' });
     if (avail.has('startCourtship') && value >= 100) return act('startCourtship');
     const yurtCost = [0, 10, 40, 150, 400][s.yurt + 1] ?? Infinity;
     if (avail.has('buildYurt') && value >= yurtCost * 3 && (s.yurt < 3 || value >= 2000)) return act('buildYurt');
