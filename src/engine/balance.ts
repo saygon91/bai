@@ -27,3 +27,21 @@ export const WOLF_LOSS: Record<Species, number> = { sheep: 0.08, horse: 0.02, ca
 export const UNDERSTAFF_LOSS = 0.12;
 /** Сколько добавляет перевыпас (скот худеет и болеет). */
 export const OVERGRAZE_LOSS = 0.04;
+
+/** Веса погоды года. */
+export const WEATHER_WEIGHTS = { mild: 25, normal: 50, harsh: 19, zhut: 6 } as const;
+/** Вероятность, что примета года верна. */
+export const OMEN_ACCURACY = 0.7;
+/** Сколько сена нужно на голову на зиму. */
+export const HAY_PER_HEAD: Record<Species, number> = { sheep: 0.5, horse: 1, camel: 1, cow: 3 };
+/** Базовые зимние потери овец по тяжести зимы. */
+export const WINTER_LOSS = { mild: 0.02, normal: 0.06, harsh: 0.2, zhut: 0.68 } as const;
+/** Множитель потерь для вида относительно овец. */
+export const WINTER_SPECIES_MULT: Record<Species, number> = { sheep: 1, horse: 0.5, camel: 0.5, cow: 1 };
+/** Сено, покрывающее потребность, снижает потери на эту долю. */
+export const HAY_PROTECTION = 0.5;
+/** Если лошадей ≥ HORSE_RATIO от овец, потери овец умножаются на HORSE_PROTECTION (тебеневка). */
+export const HORSE_RATIO = 0.1;
+export const HORSE_PROTECTION = 0.6;
+/** Каждый уровень қыстау снижает потери на эту долю. */
+export const QYSTAU_PROTECTION = 0.1;
