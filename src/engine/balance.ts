@@ -44,3 +44,14 @@ export const HORSE_RATIO = 0.1;
 export const HORSE_PROTECTION = 0.6;
 /** Каждый уровень қыстау снижает потери на эту долю. */
 export const QYSTAU_PROTECTION = 0.1;
+
+/** Мать умирает не раньше и не позже этих лет игры. */
+export const MOTHER_DEATH_FROM = 6;
+export const MOTHER_DEATH_BY = 14;
+/** Вероятность рождения ребёнка за год, если есть жена моложе WIFE_MAX_AGE. */
+export const BIRTH_CHANCE = 0.35;
+export const WIFE_MAX_AGE = 40;
+export const COURTSHIP_MIN_AGE = 18;
+export const BRIDE_PRICE_MIN = 40;
+export const BRIDE_PRICE_MAX = 120;
+export const NOBLE_PRICE_MULT = 1.5;
