@@ -96,3 +96,24 @@ test('в 70 лет партия заканчивается старостью', 
   expect(n.phase).toBe('ended');
   expect(summary(n).outcome).toBe('old_age');
 });
+
+test('ас — дело сезона: без свободных дел нельзя, неудачная попытка тратит дело', () => {
+  const base = makeState({
+    turn: 40,
+    season: 'summer',
+    yurt: 4,
+    bedel: 60,
+    actionsLeft: 0,
+    herd: { sheep: 2500, horse: 0, camel: 0, cow: 0 },
+  });
+  const s = { ...base, people: { ...base.people, p2: { ...base.people.p2, alive: false, deathTurn: 30 } } };
+  expect(() => dispatch(s, { type: 'holdFeast', scale: 'great' })).toThrow(GameError);
+  for (let seed = 1; seed < 100; seed++) {
+    const n = dispatch({ ...s, actionsLeft: 2, rng: seed }, { type: 'holdFeast', scale: 'great' });
+    if (!n.outcome) {
+      expect(n.actionsLeft).toBe(1);
+      return;
+    }
+  }
+  throw new Error('не нашлось неудачного аса');
+});

@@ -92,7 +92,9 @@ export function dispatch(state: GameState, cmd: Command): GameState {
       next = resolveEvent(state, cmd.choiceIndex, rng);
       break;
     case 'holdFeast':
+      if (state.actionsLeft <= 0) throw new GameError('Дела этого сезона закончены');
       next = holdFeast(state, cmd.scale, rng);
+      next = { ...next, actionsLeft: next.actionsLeft - 1 };
       break;
     case 'endSeason':
       if (state.phase === 'own' && !state.pastureId) throw new GameError('Сначала выберите стоянку');
