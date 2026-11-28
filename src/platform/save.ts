@@ -2,8 +2,19 @@ import { SPECIES, type GameState } from '../engine/types';
 
 export const SAVE_VERSION = 1;
 
-export function serialize(state: GameState): string {
-  return JSON.stringify({ v: SAVE_VERSION, state });
+/** savedAt — когда записано (мс); по нему выбирается более свежее из localStorage и облака. */
+export function serialize(state: GameState, savedAt = Date.now()): string {
+  return JSON.stringify({ v: SAVE_VERSION, savedAt, state });
+}
+
+export function savedAtOf(raw: string | null): number {
+  if (!raw) return -1;
+  try {
+    const t = Number(JSON.parse(raw)?.savedAt);
+    return Number.isFinite(t) ? t : 0;
+  } catch {
+    return -1;
+  }
 }
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
