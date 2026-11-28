@@ -48,6 +48,10 @@ export function makeState(patch: Partial<GameState> = {}): GameState {
     knowledge: [],
     wells: [],
     zhutRegions: [],
+    wolves: [],
+    saiga: null,
+    dogs: 0,
+    berkutchi: false,
   };
   return { ...base, ...patch };
 }

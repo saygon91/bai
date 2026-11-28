@@ -15,6 +15,7 @@ import { GameError, type Command, type FeastScale, type GameState, type Herd, ty
 import { rollYearWeather } from './weather';
 import { generateWorld } from './world';
 import { revealAround } from './scouting';
+import { spawnAnimals } from './animals';
 import { regionById } from './map';
 import { FEMALE_NAMES } from '../content/names';
 import { HERO_START_AGE } from './balance';
@@ -70,8 +71,13 @@ export function newGame(p: { seed: number; heroName: string; heroRu: string }): 
     knowledge: [],
     wells: [],
     zhutRegions: [],
+    wolves: [],
+    saiga: null,
+    dogs: 0,
+    berkutchi: false,
   };
   s = revealAround({ ...s, scouted: [s.regionId] }, s.regionId);
+  s = spawnAnimals(s, rng);
   s = addLog(s, MSG2.intro);
   s = drawEvents(beginSeason(s, rng), rng);
   return { ...s, rng: rng.state };

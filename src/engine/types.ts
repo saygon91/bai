@@ -120,6 +120,17 @@ export interface GameState {
   wells: string[];
   /** где этой зимой жұт (пусто, если зима не жұт) */
   zhutRegions: string[];
+  wolves: WolfPack[];
+  saiga: { regionId: string; size: number } | null;
+  dogs: 0 | 1 | 2 | 3;
+  berkutchi: boolean;
+}
+
+export interface WolfPack {
+  id: string;
+  regionId: string;
+  /** 0..1 — зимой растёт */
+  hunger: number;
 }
 
 export type ActionId =
@@ -139,7 +150,10 @@ export type ActionId =
   | 'leaveMaster'
   | 'scout'
   | 'askElder'
-  | 'digWell';
+  | 'digWell'
+  | 'buyDogs'
+  | 'hireBerkutchi'
+  | 'hunt';
 
 export interface ScoutParams {
   regionId: string;

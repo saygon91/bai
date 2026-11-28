@@ -16,6 +16,7 @@ import {
   TRADE_LOSS,
 } from './balance';
 import { canStartCourtship, courtshipCandidates, payInHeads } from './courtship';
+import { berkutchiReason, buyDogs, dogsReason, hireBerkutchi, hunt, huntReason } from './animals';
 import { askElder, digReason, digWell, elderReason, scout, scoutReason } from './scouting';
 import { addHerd, herdValue } from './herd';
 import { addLog } from './log';
@@ -258,6 +259,10 @@ const DEFS: ActionDef[] = [
     check: (state) => digReason(state),
     apply: (state, _p, rng) => digWell(state, rng),
   },
+  // — звери —
+  { id: 'buyDogs', phase: 'own', seasons: ALL, check: dogsReason, apply: (state) => buyDogs(state) },
+  { id: 'hireBerkutchi', phase: 'own', seasons: ALL, check: berkutchiReason, apply: (state) => hireBerkutchi(state) },
+  { id: 'hunt', phase: 'own', seasons: ['autumn', 'winter'], check: (state) => huntReason(state), apply: (state, _p, rng) => hunt(state, rng) },
   // — малаи —
   {
     id: 'workHard',

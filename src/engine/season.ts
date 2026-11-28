@@ -20,6 +20,7 @@ import type { Rng } from './rng';
 import type { GameState, Season } from './types';
 import { hayNeeded, omenFor, rollYearWeather, winterLosses } from './weather';
 import { regionSeverity, rollZhutRegions } from './climate';
+import { moveAnimals, wolfPressure } from './animals';
 
 const NEXT: Record<Season, Season> = { spring: 'summer', summer: 'autumn', autumn: 'winter', winter: 'spring' };
 
@@ -35,7 +36,7 @@ function grazing(state: GameState, rng: Rng): GameState {
   const understaffed = state.phase === 'malai' || value === 0 ? 0 : Math.max(0, 1 - herdCapacity(herdersAvailable(state)) / value);
   let s: GameState = {
     ...state,
-    herd: addHerd(state.herd, seasonLosses(state.herd, rng, { wolves: pasture.wolves, understaffed, overgrazed: g < 1 })),
+    herd: addHerd(state.herd, seasonLosses(state.herd, rng, { wolves: wolfPressure(state, state.regionId), understaffed, overgrazed: g < 1 })),
   };
   if (state.season === 'spring') s = { ...s, herd: addHerd(s.herd, springBirths(s.herd, rng, g)) };
   return s;
@@ -111,6 +112,7 @@ export function endSeason(state: GameState, rng: Rng): GameState {
   if (s.phase === 'malai' && s.malai && state.phase === 'malai') {
     s = { ...s, malai: { ...s.malai, seasonsServed: s.malai.seasonsServed + 1 }, stats: { ...s.stats, malaiSeasons: s.stats.malaiSeasons + 1 } };
   }
+  s = moveAnimals(s, rng);
   s = { ...s, courtship: null, turn: s.turn + 1, season: NEXT[s.season] };
   if (s.season === 'spring') s = { ...newYear(s, rng), zhutRegions: [] };
   if (s.season === 'winter') s = { ...s, zhutRegions: rollZhutRegions(s, rng) };
