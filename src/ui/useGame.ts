@@ -3,6 +3,8 @@ import { dispatch, newGame } from '../engine/game';
 import { GameError, type Command, type GameState } from '../engine/types';
 import { deserialize, serialize } from '../platform/save';
 import { createStore } from '../platform/storage';
+import { EMPTY_LEGACY, loadLegacy, recordLife, saveLegacy, type Legacy } from '../platform/legacy';
+import type { OriginId } from '../content/origins';
 
 export interface GameApi {
   state: GameState | null;
@@ -10,7 +12,8 @@ export interface GameApi {
   savedGame: GameState | null;
   error: string | null;
   send(cmd: Command): void;
-  startNew(p: { heroName: string; heroRu: string }): void;
+  startNew(p: { heroName: string; heroRu: string; origin: OriginId }): void;
+  legacy: Legacy;
   resume(): void;
   toMenu(): void;
   load(state: GameState): void;
@@ -22,6 +25,25 @@ export function useGame(): GameApi {
   const [savedGame, setSavedGame] = useState<GameState | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [legacy, setLegacy] = useState<Legacy>(EMPTY_LEGACY);
+  const recorded = useRef<string | null>(null);
+
+  useEffect(() => {
+    void loadLegacy().then(setLegacy);
+  }, []);
+
+  // конец жизни — записать в шежіре и наследие (один раз на жизнь)
+  useEffect(() => {
+    if (!state?.outcome) return;
+    const key = `${state.seed}:${state.turn}`;
+    if (recorded.current === key) return;
+    recorded.current = key;
+    setLegacy((l) => {
+      const next = recordLife(l, state);
+      void saveLegacy(next);
+      return next;
+    });
+  }, [state]);
 
   useEffect(() => {
     store.current.load().then((raw) => {
@@ -61,7 +83,8 @@ export function useGame(): GameApi {
     savedGame,
     error,
     send,
-    startNew: ({ heroName, heroRu }) => setState(newGame({ seed: Date.now(), heroName, heroRu })),
+    startNew: ({ heroName, heroRu, origin }) => setState(newGame({ seed: Date.now(), heroName, heroRu, origin, knowledge: legacy.knowledge })),
+    legacy,
     resume: () => setState(savedGame),
     toMenu: () => {
       setSavedGame(state);

@@ -286,3 +286,12 @@ small { font-size: 0.82em; }
 }
 .btn.big { display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
 .hud-count { font-weight: 400; opacity: 0.85; font-size: 12px; }
+.origins { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+.origins legend { font-size: 14px; padding: 0 4px; }
+.origin { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.origin span { display: flex; flex-direction: column; }
+.origin small { color: var(--indigo-soft); }
+.origin.locked { opacity: 0.55; cursor: not-allowed; }
+.lives { margin: 8px 0 16px; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; }
+.lives strong { color: var(--gold); font-size: 18px; }
+.shezhire h3 { color: var(--gold); }

@@ -4,7 +4,7 @@ import { canRetire } from '../../engine/life';
 import { setQystauReason } from '../../engine/migration';
 import { children, mother, wife } from '../../engine/people';
 import type { ActionId, Command, GameState, Season } from '../../engine/types';
-import { FeastPanel } from '../screens/Feast';
+import { FeastPanel } from './FeastPanel';
 import { ActionList } from './ActionList';
 import { FamilyPanel } from './FamilyPanel';
 

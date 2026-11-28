@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "simulate": "tsx scripts/simulate.ts",
-    "og": "\"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome\" --headless=new --hide-scrollbars --window-size=1200,630 --virtual-time-budget=5000 --screenshot=public/og.png \"file://$PWD/scripts/og.html\" && sips -s format jpeg -s formatOptions 86 public/og.png --out public/og.jpg && rm public/og.png"
+    "og": "\"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome\" --headless=new --hide-scrollbars --window-size=1200,630 --virtual-time-budget=5000 --screenshot=public/og.png \"file://$PWD/scripts/og.html\" && sips -s format jpeg -s formatOptions 86 public/og.png --out public/og.jpg && rm public/og.png",
+    "map-template": "tsx scripts/map-template.ts && \"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome\" --headless=new --hide-scrollbars --window-size=1600,1000 --screenshot=docs/art/map-template.png \"file://$PWD/docs/art/map-template.svg\""
   },
   "dependencies": {
     "d3-delaunay": "^6.0.6",

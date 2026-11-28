@@ -9,13 +9,16 @@ import { SeasonReport } from './hud/SeasonReport';
 import { TopBar } from './hud/TopBar';
 import { MapView } from './map/MapView';
 import { Start } from './screens/Start';
-import { SummaryScreen } from './screens/Summary';
+import { LifeEnd } from './screens/LifeEnd';
+import { Shezhire } from './screens/Shezhire';
 import { useGame } from './useGame';
 
 export function App() {
   const game = useGame();
   const [selected, setSelected] = useState<string | null>(null);
   const [aulOpen, setAulOpen] = useState(false);
+  const [shezhireOpen, setShezhireOpen] = useState(false);
+  const shezhire = shezhireOpen && <Shezhire legacy={game.legacy} onClose={() => setShezhireOpen(false)} />;
   const { state } = game;
 
   useEffect(() => {
@@ -32,15 +35,27 @@ export function App() {
   }, [state?.season]);
 
   if (game.loading) return <main className="loading">…</main>;
-  if (!state) return <Start saved={game.savedGame} onStart={game.startNew} onResume={game.resume} />;
-  if (state.outcome) return <SummaryScreen state={state} onNew={game.toMenu} />;
+  if (!state)
+    return (
+      <>
+        <Start saved={game.savedGame} legacy={game.legacy} onStart={game.startNew} onResume={game.resume} onShezhire={() => setShezhireOpen(true)} />
+        {shezhire}
+      </>
+    );
+  if (state.outcome)
+    return (
+      <>
+        <LifeEnd state={state} onNew={game.toMenu} onShezhire={() => setShezhireOpen(true)} />
+        {shezhire}
+      </>
+    );
 
   const path = selected && selected !== state.regionId && state.phase === 'own' ? pathTo(state, selected) : null;
 
   return (
     <div className="game">
       <MapView state={state} selected={selected} path={path} onSelect={setSelected} />
-      <TopBar state={state} onMenu={game.toMenu} />
+      <TopBar state={state} onMenu={game.toMenu} onShezhire={() => setShezhireOpen(true)} />
       <Conditions state={state} />
       {selected && (
         <RegionPanel
@@ -59,6 +74,7 @@ export function App() {
       <MainButton state={state} send={game.send} busy={false} />
       <SeasonReport state={state} />
       {aulOpen && <AulScene state={state} send={game.send} onClose={() => setAulOpen(false)} />}
+      {shezhire}
       <EventLayer state={state} send={game.send} />
       {game.error && (
         <div className="toast" role="status">

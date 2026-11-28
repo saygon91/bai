@@ -6,16 +6,20 @@ import type { GameState } from '../../engine/types';
 import { TITLE_KK } from '../../content/labels';
 import { computeTitle } from '../../engine/titles';
 import { Ornament, YurtIcon } from '../icons';
+import { ORIGINS, type OriginId } from '../../content/origins';
+import { MILESTONES } from '../../content/milestones';
+import type { Legacy } from '../../platform/legacy';
 import { Term } from '../Term';
 
 const ZHUZ = { uly: 'Ұлы жүз', orta: 'Орта жүз', kishi: 'Кіші жүз' } as const;
 
-export function Start({ saved, onStart, onResume }: { saved: GameState | null; onStart(p: { heroName: string; heroRu: string }): void; onResume(): void }) {
+export function Start({ saved, legacy, onStart, onResume, onShezhire }: { saved: GameState | null; legacy: Legacy; onStart(p: { heroName: string; heroRu: string; origin: OriginId }): void; onResume(): void; onShezhire(): void }) {
+  const [origin, setOrigin] = useState<OriginId>('orphan');
   const [name, setName] = useState(() => MALE_NAMES[Math.floor(Math.random() * MALE_NAMES.length)]);
   const [ru, setRu] = useState('argyn');
   const [confirming, setConfirming] = useState(false);
   const live = saved && !saved.outcome;
-  const start = () => (live && !confirming ? setConfirming(true) : onStart({ heroName: name.trim() || 'Асан', heroRu: ru }));
+  const start = () => (live && !confirming ? setConfirming(true) : onStart({ heroName: name.trim() || 'Асан', heroRu: ru, origin }));
 
   return (
     <main className="start">
@@ -62,11 +66,30 @@ export function Start({ saved, onStart, onResume }: { saved: GameState | null; o
             ))}
           </select>
         </label>
+        <fieldset className="origins">
+          <legend>Начало жизни</legend>
+          {ORIGINS.map((o) => {
+            const open = legacy.unlockedOrigins.includes(o.id);
+            const hint = o.unlockedBy ? MILESTONES.find((m) => m.id === o.unlockedBy)?.title : null;
+            return (
+              <label key={o.id} className={open ? 'origin' : 'origin locked'}>
+                <input type="radio" name="origin" value={o.id} checked={origin === o.id} disabled={!open} onChange={() => setOrigin(o.id)} />
+                <span>
+                  <strong>{o.title}</strong>
+                  <small>{open ? o.text : `Откроется, когда в шежіре будет веха «${hint}»`}</small>
+                </span>
+              </label>
+            );
+          })}
+        </fieldset>
         {confirming && <p className="warn">Начать заново? Текущая партия пропадёт.</p>}
         <button type="submit" className={live ? 'btn wide' : 'btn primary wide'}>
           {confirming ? 'Да, начать новую партию' : 'Новая партия'}
         </button>
       </form>
+      <button type="button" className="btn wide" onClick={onShezhire}>
+        Шежіре рода{legacy.shezhire.length ? ` · ${legacy.shezhire.length}` : ''}
+      </button>
     </main>
   );
 }

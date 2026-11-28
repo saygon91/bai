@@ -1,7 +1,7 @@
-import { SPECIES_KK, TITLE_KK } from '../content/labels';
+import { MILESTONES } from '../content/milestones';
+import { originById } from '../content/origins';
 import { ruName } from '../content/rus';
-import type { Summary } from '../engine/game';
-import { SPECIES } from '../engine/types';
+import type { LifeRecord } from '../engine/life';
 
 function years(n: number): string {
   const m10 = n % 10, m100 = n % 100;
@@ -10,22 +10,18 @@ function years(n: number): string {
   return `${n} лет`;
 }
 
-export function summaryLines(s: Summary): { headline: string; lines: string[] } {
-  const who = `${s.heroName} из рода ${ruName(s.heroRu)}`;
-  const headline =
-    s.title === 'bai'
-      ? `${who} стал баем за ${years(s.years)}`
-      : `${who} прожил ${years(s.age)} и дошёл до титула «${TITLE_KK[s.title]}»`;
-  const herd = SPECIES.filter((sp) => s.herd[sp] > 0)
-    .map((sp) => `${SPECIES_KK[sp].toLowerCase()} ${s.herd[sp]}`)
-    .join(' · ');
-  const lines = [
-    herd ? `Стадо: ${herd}` : 'Стадо: пусто',
-    `Бедел: ${s.bedel} из 100`,
-    ...(s.children > 0 ? [`Детей: ${s.children}`] : []),
-    ...s.highlights,
-  ];
-  return { headline, lines };
+export function lifeLines(r: LifeRecord, ru: string): { headline: string; lines: string[] } {
+  const who = `${r.name} из рода ${ruName(ru)}`;
+  const headline = {
+    retired: `${who} передал шаңырақ детям в ${years(r.age)}`,
+    old_age: `${who} прожил ${years(r.age)} и ушёл в почёте`,
+    ruin: `${who}: степь дважды отняла всё — жизнь оборвалась в ${years(r.age)}`,
+  }[r.outcome];
+  const titles = r.milestones.map((id) => MILESTONES.find((m) => m.id === id)?.title).filter(Boolean) as string[];
+  return {
+    headline,
+    lines: [`Начал: ${originById(r.origin).title.toLowerCase()}`, `Самое большое стадо: ${r.peakValue} в пересчёте на овец`, ...titles.slice(-6)],
+  };
 }
 
 const W = 1080, H = 1350;
@@ -63,13 +59,13 @@ function ornamentRow(ctx: CanvasRenderingContext2D, y: number, color: string) {
   }
 }
 
-export async function renderSummaryCard(s: Summary): Promise<Blob> {
+export async function renderSummaryCard(card: { title: string; headline: string; lines: string[] }): Promise<Blob> {
   await document.fonts.ready;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d')!;
-  const { headline, lines } = summaryLines(s);
+  const { headline, lines } = card;
 
   ctx.fillStyle = C.wool;
   ctx.fillRect(0, 0, W, H);
@@ -82,9 +78,11 @@ export async function renderSummaryCard(s: Summary): Promise<Blob> {
   ornamentRow(ctx, H - 120, C.madder);
 
   ctx.fillStyle = C.madder;
-  ctx.font = '120px Prata, Georgia, serif';
   ctx.textAlign = 'center';
-  ctx.fillText(s.title === 'bai' ? 'Бай' : TITLE_KK[s.title], W / 2, 270);
+  let size = 120;
+  do ctx.font = `${size}px Prata, Georgia, serif`;
+  while (ctx.measureText(card.title).width > W - 200 && (size -= 6) > 40);
+  ctx.fillText(card.title, W / 2, 270);
 
   ctx.fillStyle = C.indigo;
   ctx.font = '54px Prata, Georgia, serif';
