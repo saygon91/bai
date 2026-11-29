@@ -15,7 +15,7 @@ export const SPOT: Record<string, { x: number; y: number; tag: string }> = {
   lambing: { x: 545, y: 398, tag: 'окот' },
   shear: { x: 640, y: 398, tag: 'стрижка' },
   jailau: { x: 760, y: 236, tag: 'на жайляу' },
-  foals: { x: 245, y: 322, tag: 'случка' },
+  foals: { x: 296, y: 322, tag: 'случка' },
   hay: { x: 128, y: 296, tag: 'сенокос' },
   guard: { x: 772, y: 412, tag: 'дозор' },
   hunt: { x: 40, y: 250, tag: 'охота' },
@@ -138,10 +138,14 @@ export function Scene({ s, sel, badges, onPick, fx }: { s: State; sel: Obj | nul
   // кто чем занят; свободные стоят у отары пастухами
   const acting = s.phase === 'act';
   const job = acting ? jobs(s) : s.people.map(() => null);
-  const stray = acting ? herdInfo(s).unattended : 0;
+  const hi = herdInfo(s);
+  const stray = acting ? hi.unattended : 0;
+  const strayH = acting ? Math.min(horses, hi.horsesUnattended) : 0;
   const strayIcons = Math.min(iconsOwn, Math.ceil(stray / per));
   const seen: Record<string, number> = {};
   let herder = 0;
+  let idle = 0;
+  let tabun = 0;
   const folk = s.people.map((p, i) => {
     const j = job[i];
     let x: number, y: number, tag: string | null = null;
@@ -149,6 +153,12 @@ export function Scene({ s, sel, badges, onPick, fx }: { s: State; sel: Obj | nul
       const k = (seen[j] = (seen[j] ?? 0) + 1) - 1;
       x = SPOT[j].x + k * 24; y = SPOT[j].y; tag = SPOT[j].tag;
     } else {
+      // свободные: сначала пастухи отары, потом табунщики, лишние — снова к отаре
+      const n = acting ? idle++ : -1;
+      if (n >= hi.sheepNeed && n < hi.sheepNeed + hi.horseNeed) {
+        x = 232 + tabun * 24; y = 326; tag = 'табунщик'; tabun++;
+        return { p, x, y, tag, hero: p.role === 'hero' };
+      }
       x = 452 - (herder % 3) * 26; y = 372 + Math.floor(herder / 3) * 30 + (herder % 2) * 8; herder++;
     }
     return { p, x, y, tag, hero: p.role === 'hero' };
@@ -197,8 +207,13 @@ export function Scene({ s, sel, badges, onPick, fx }: { s: State; sel: Obj | nul
       <Hot obj="horses" sel={sel} badge={badges.horses} onPick={onPick} label="Табун">
         <rect x="180" y="238" width="170" height="70" fill="transparent" />
         {Array.from({ length: horses }, (_, i) => (
-          <Horse key={i} x={200 + (i % 6) * 26} y={256 + Math.floor(i / 6) * 22 + (i % 2) * 6} flip={i % 3 === 0} />
+          <g key={i} className={i >= horses - strayH ? 'p3-stray' : undefined}>
+            <Horse x={200 + (i % 6) * 26} y={256 + Math.floor(i / 6) * 22 + (i % 2) * 6} flip={i % 3 === 0} />
+          </g>
         ))}
+        {hi.horsesUnattended > 0 && acting && (
+          <text x="265" y="236" textAnchor="middle" className="p3-label warn">⚠ {hi.horsesUnattended}🐎 без табунщика</text>
+        )}
         <text x="265" y="306" textAnchor="middle" className="p3-label">табун · 🐎{s.horses}</text>
         <Badge x={340} y={250} n={badges.horses} />
       </Hot>

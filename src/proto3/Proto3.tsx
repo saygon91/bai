@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
-  ACTS, GOAL, HAY_PACK, DOG_PRICE, RAM_PRICE, SEASONS, STARTS, TITLES, YEARS, YURT,
-  actState, bazaarOpen, choose, doAct, endSeason, eventById, grassText, hayPrice, herdInfo, horsePrice, newGame, nextSeason,
-  ramGain, riskIfMore, season, estate, sheepPrice, title, toAct, trade, tradeWhy, value, winterForecast, year,
+  ACTS, FREE_HORSES, GOAL, HAY_PACK, DOG_PRICE, RAM_PRICE, SEASONS, STARTS, TITLES, YEARS, YURT,
+  actState, bazaarOpen, choose, doAct, endSeason, eventById, grassText, hayPrice, haySellPrice, herdInfo, horsesPerHerder, horsePrice, newGame, nextSeason,
+  ramGain, riskIfMore, season, estate, sheepPrice, title, toAct, trade, toiBase, tradeWhy, value, winterForecast, year,
   type Obj, type StartId, type State, type Trade,
 } from './sim';
 import { Person, Scene, SPOT, type Fx } from './Scene';
@@ -31,7 +31,7 @@ export function Proto3() {
   const act = (id: string) => {
     const a = ACTS.find((x) => x.id === id)!;
     const sp = SPOT[id];
-    const text = a.hint(s!);
+    const text = a.hint(s!).split(' · ')[0];
     const next = doAct(s!, id);
     if (next !== s) {
       setS(next);
@@ -103,8 +103,9 @@ function TopBar({ s, onRestart }: { s: State; onRestart(): void }) {
       </div>
       {open && (
         <div className="p3-worth" onClick={() => setOpen(false)}>
-          <b>Богатство {v}</b> = овцы {s.sheep} + кони {s.horses}×5 = {s.horses * 5} + серебро {s.silver}÷6 = {Math.floor(s.silver / 6)} + хозяйство {estate(s)}
-          <small>Хозяйство — сколько вложено в юрту, кору, породу, собак и беркута. Звания: {TITLES.map((x) => `${x.name} от ${x.from}`).join(' · ')}. Цель за {YEARS} года — Бай, {GOAL}.</small>
+          <b>Богатство {v}</b> = овцы {s.sheep} + кони {s.horses}×5 = {s.horses * 5} + серебро {s.silver}÷6 = {Math.floor(s.silver / 6)} + хозяйство {estate(s)}{s.atak ? <> + слава тоя {s.atak}</> : null}
+          <small>Хозяйство — сколько вложено в юрту, кору, породу, собак и беркута. Осенью {YEARS}-го года — итоговый той:
+          жир отары, юрта и уважение дадут славу (сейчас было бы {toiBase(s)}, большой той — вдвое). Звания: {TITLES.map((x) => `${x.name} от ${x.from}`).join(' · ')}. Цель за {YEARS} года — Бай, {GOAL}.</small>
         </div>
       )}
     </header>
@@ -116,13 +117,15 @@ function Hands({ s }: { s: State }) {
   const dots = Array.from({ length: h.hands }, (_, i) => i < s.used);
   return (
     <div className="p3-hands">
-      <span className="p3-dots" title="Руки: каждый человек — одно дело за сезон. Кто не занят делом — пасёт отару.">
+      <span className="p3-dots" title="Руки: каждый человек — одно дело за сезон. Кто не занят делом — пасёт отару или табун.">
         {dots.map((d, i) => <i key={i} className={d ? 'on' : ''} />)}
       </span>
       <span>
         Свободно рук: <b>{h.left}</b> · пасти нужно {h.needed}
+        {h.horseNeed > 0 && <> (отара {h.sheepNeed}, табун {h.horseNeed})</>}
       </span>
       {h.unattended > 0 && <span className="warn">⚠ без пастуха {h.unattended}🐑</span>}
+      {h.horsesUnattended > 0 && <span className="warn">⚠ без табунщика {h.horsesUnattended}🐎</span>}
     </div>
   );
 }
@@ -152,6 +155,12 @@ function Panel({ s, obj, set, act }: { s: State; obj: Obj; set(s: State): void; 
           {s.kids ? ` · детей ${s.kids}` : ''} <span className="muted">(юрта вмещает {YURT[s.yurt].cap})</span>
         </p>
       )}
+      {obj === 'horses' && (
+        <p className="p3-explain">
+          <b>Табун.</b> {FREE_HORSES} коня пасутся у юрты сами, остальным нужен табунщик: один на {horsesPerHerder(s)} коней.
+          Без табунщика кони уходят в степь. Чем больше табун, тем чаще приходят конокрады.
+        </p>
+      )}
       {obj === 'yurt' && <p className="p3-people">{YURT[s.yurt].name}{s.qora ? ` · кора ${s.qora}` : ''}</p>}
       {obj === 'herd' && (
         <>
@@ -175,7 +184,8 @@ function Panel({ s, obj, set, act }: { s: State; obj: Obj; set(s: State): void; 
               <span className="h">{a.hint(s)}</span>
               <span className="c">
                 {st.why && !done ? st.why : a.dela ? '1 рука' : 'без руки'}
-                {st.ok && a.dela && risk > 0 ? <em> · ⚠ {risk}🐑 без пастуха</em> : null}
+                {st.ok && a.dela && risk.sheep > 0 ? <em> · ⚠ {risk.sheep}🐑 без пастуха</em> : null}
+                {st.ok && a.dela && risk.horses > 0 ? <em> · ⚠ {risk.horses}🐎 без табунщика</em> : null}
               </span>
             </button>
           );
@@ -196,7 +206,7 @@ function Bazaar({ s, set }: { s: State; set(s: State): void }) {
     <div className="p3-bazaar">
       <div><span>🐑 {sheepPrice(s)}🪙</span>{b('sellSheep', '−1')}{b('sellSheep', '−5', 5)}{b('buySheep', `+1 · ${sheepPrice(s) + 1}🪙`)}{b('buySheep', '+5', 5)}</div>
       <div><span>🐎 {horsePrice(s)}🪙</span>{b('sellHorse', '−1')}{b('buyHorse', `+1 · ${horsePrice(s) + 6}🪙`)}</div>
-      <div><span>🌾 {hayPrice(s)}🪙</span>{b('buyHay', `+${HAY_PACK}🌾`)}</div>
+      <div><span>🌾 {hayPrice(s)}🪙</span>{b('buyHay', `+${HAY_PACK}🌾`)}{b('sellHay', `−${HAY_PACK}🌾 · +${haySellPrice(s)}🪙`)}</div>
       <div><span>🐕 {DOG_PRICE}🪙</span>{b('buyDog', '+1 собака')}</div>
       <div>
         <span>🐏 {s.breed < 2 ? `${RAM_PRICE[s.breed]}🪙` : '—'}</span>{b('buyRam', 'породистый баран')}
@@ -326,7 +336,7 @@ function Calendar({ s }: { s: State }) {
       {SEASONS.map((name, i) => (
         <li key={name} className={i === cur ? 'now' : i < cur ? 'past' : ''}>
           <b>{name}</b>
-          <span>{CAL[i].join(' · ')}</span>
+          <span>{(i === 2 && year(s) === YEARS ? [...CAL[i], '🎉 итоговый той'] : CAL[i]).join(' · ')}</span>
         </li>
       ))}
     </ol>
