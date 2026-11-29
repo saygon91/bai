@@ -24,7 +24,6 @@ import {
   HAY_PACK,
   hayPrice,
   HINTS,
-  HIRE_COST,
   horseLead,
   leave,
   LEAVE,
@@ -66,8 +65,8 @@ function Top({ s }: { s: State }) {
     <header className="p2-top">
       <div>
         <b>{SEASON[s.phase]}</b> · год {s.year} из {YEARS}
-        {s.qystau && <span className="p2-q"> · зимовка «{s.qystau.name}»</span>}
-        {s.pledge > 0 && <span className="p2-q"> · бию весной {s.pledge} ягнят</span>}
+        {s.qystau && <span className="p2-q"> · «{s.qystau.name}»</span>}
+        {s.pledge > 0 && <span className="p2-q"> · бию {s.pledge}</span>}
       </div>
       <div className="p2-res">
         {ANIMAL_LIST.map((a) => (
@@ -77,7 +76,7 @@ function Top({ s }: { s: State }) {
         ))}
         <span title="Серебро">🪙 {s.silver}</span>
         <span className="p2-val">
-          богатство {value(s)} / {BAI.wealth} · уважение {s.bedel} / {BAI.bedel}
+          💰 {value(s)}/{BAI.wealth} · 🤝 {s.bedel}/{BAI.bedel}
         </span>
       </div>
     </header>
@@ -90,27 +89,23 @@ function Hint({ s, on }: { s: State; on: boolean }) {
   return <p className="p2-hint">💡 {h}</p>;
 }
 
+const short = (name: string) => name.replace('аул ', '').replace('Есіма', 'Есім');
+
 function Standings({ s, budgets }: { s: State; budgets?: boolean }) {
   return (
     <section className="p2-stand">
-      <b>Округа: кто ближе к баям</b>
       <ol>
         {standings(s).map((x) => {
           const r = s.rivals.find((y) => y.name === x.name);
+          const limit = budgets ? (r ? rivalBudget(r) : myBudget(s)) : null;
           return (
-            <li key={x.name} className={x.me ? 'me' : ''}>
+            <li key={x.name} className={x.me ? 'me' : ''} title={`богатство ${x.wealth} · уважение ${x.bedel}`}>
               <span>
-                {x.name}
-                <small>
-                  {' '}
-                  🐑 {x.sheep} · 🐎 {x.horses}
-                  {budgets && r ? ` · на торг до ${rivalBudget(r)} ягнят` : ''}
-                  {budgets && x.me ? ` · на торг до ${myBudget(s)} ягнят` : ''}
-                  {!budgets && x.qystau ? ` · зимовка «${x.qystau}»` : ''}
-                </small>
+                {short(x.name)} <small>🐑{x.sheep} 🐎{x.horses}</small>
               </span>
+              <small>{limit !== null ? `ставит до ${limit}` : x.qystau ? `«${x.qystau}»` : 'без зимовки'}</small>
               <span>
-                богатство {x.wealth} · уважение {x.bedel}
+                {x.wealth} · 🤝{x.bedel}
               </span>
             </li>
           );
@@ -120,92 +115,61 @@ function Standings({ s, budgets }: { s: State; budgets?: boolean }) {
   );
 }
 
-function Herd({ s }: { s: State }) {
-  const count: Record<Animal, number> = { sheep: s.sheep, horse: s.horses, camel: s.camels };
-  return (
-    <section className="p2-herd">
-      {ANIMAL_LIST.map((a) => (
-        <div key={a}>
-          <b>
-            {ANIMALS[a].icon} {ANIMALS[a].name}
-            {count[a] ? `: ${count[a]}` : ''}
-          </b>
-          <small>{ANIMALS[a].role}</small>
-        </div>
-      ))}
-    </section>
-  );
-}
-
 function LotCard({ s, l, i, up }: { s: State; l: Lot; i: number; up(f: (s: State) => State): void }) {
   const range = l.capLo === l.capHi ? `${l.cap}` : `${l.capLo}–${l.capHi}`;
   const reach = canReach(s, l);
-  const leader = l.leader === 'me' ? 'ты' : l.leader === null ? 'никто' : s.rivals[l.leader].name;
+  const leader = l.leader === 'me' ? 'ты' : l.leader === null ? '—' : short(s.rivals[l.leader].name);
   const g = gainFrom(s, l);
   const worth = worthToMe(s, l);
   const next = l.leader === null ? Math.max(BID_STEP, l.price) : l.price + BID_STEP;
   // торговаться так, чтобы осталась хотя бы половина выгоды
   const limit = Math.min(next + Math.floor((worth - next) / 2 / BID_STEP) * BID_STEP, myBudget(s));
+  const wanting = rivalMood(s, l).filter((m) => /хочет|колеблется/.test(m.mood) && !/ведёт здесь/.test(m.mood));
+  const price = l.leader === 'me' ? l.price : next;
   return (
     <article className={l.leader === 'me' ? 'p2-lot mine' : 'p2-lot'}>
       <h3>
-        {l.name} {l.far && <small className="far">🐫 дальняя</small>}
+        {l.name} {l.far && <small className="far">🐫</small>}
       </h3>
-      <ul>
-        <li>
-          Трава прокормит <b>{range}</b> овец
-        </li>
-        <li>Укрытие от бурана: {l.shelterKnown ? ['нет', 'есть', 'отличное'][l.shelter] : '?'}</li>
-        <li>Волки: {l.wolvesKnown ? (l.wolves ? 'есть логово' : 'нет') : '?'}</li>
-      </ul>
+      <p className="p2-facts">
+        <span title="сколько овец прокормит трава">🌾 {range}</span>
+        <span title="укрытие от бурана">🏠 {l.shelterKnown ? ['нет', 'есть', 'отл.'][l.shelter] : '?'}</span>
+        <span title="волки">🐺 {l.wolvesKnown ? (l.wolves ? 'есть' : 'нет') : '?'}</span>
+      </p>
       <div className="p2-scouts">
         {SCOUTS.map((sc) => {
           const done = l.scouted.includes(sc.id) || l.scouted.includes('guide');
+          if (done) return null;
           return (
-            <button key={sc.id} type="button" className={done ? 'done' : ''} disabled={done} onClick={() => up((x) => scout(x, i, sc.id))}>
-              {done ? `✓ ${sc.title}: узнали` : `Послать: ${sc.title.toLowerCase()} (${sc.cost} ${sc.unit}) — ${sc.short}`}
+            <button key={sc.id} type="button" title={`${sc.title}: ${sc.short}`} onClick={() => up((x) => scout(x, i, sc.id))}>
+              🔍 {sc.id === 'boy' ? 'трава' : sc.id === 'elder' ? 'волки, укрытие' : 'всё'} · {sc.cost}
+              {sc.unit === 'серебра' ? '🪙' : '🐑'}
             </button>
           );
         })}
       </div>
       <div className="p2-bidbox">
         <p>
-          Ставка: <b>{l.price} ягнят</b> · ведёт: <b>{leader}</b>
+          <b>{l.price}</b> ягнят · {leader}
+          {wanting.length > 0 && <small> · хотят: {wanting.map((m) => short(m.name)).join(', ')}</small>}
         </p>
-        <p className="hint">
-          {l.leader === 'me' ? (
-            <>
-              К весне у тебя будет ~<b>{g.with - pledgeCost(s, l.price)}</b> овец (после платы бию), без зимовки было бы ~{g.without}.
-            </>
-          ) : (
-            <>
-              Если возьмёшь за {next}: к весне ~<b>{g.with - pledgeCost(s, next)}</b> овец после платы бию, без зимовки ~{g.without}.{' '}
-              {worth > next ? `Выгодно, пока ставка ниже ${worth}.` : 'Уже не выгодно.'}
-            </>
-          )}
-          {s.start === 'rod' ? ' Тебе ставка на треть дешевле.' : ''}
-        </p>
-        <ul className="moods">
-          {rivalMood(s, l).map((m) => (
-            <li key={m.name}>
-              {m.name}: <i>{m.mood}</i>
-            </li>
-          ))}
-        </ul>
-        {!reach ? (
-          <p className="warn">Нужен верблюд, чтобы туда откочевать</p>
-        ) : l.leader === 'me' ? (
-          <p className="ok">
-            Ты ведёшь: отдашь бию {pledgeCost(s, l.price)} ягнят весной
+        {reach && (
+          <p className="hint" title={`без зимовки к весне ~${g.without} овец`}>
+            {l.leader === 'me' ? 'твоя' : `за ${next}`} → весной <b>{g.with - pledgeCost(s, price)}</b>🐑 <small>(без: {g.without})</small>
           </p>
+        )}
+        {!reach ? (
+          <p className="warn">нужен верблюд</p>
+        ) : l.leader === 'me' ? null : worth <= next ? (
+          <p className="hint">уже не выгодно</p>
         ) : (
           <div className="row">
             <button type="button" className="go small" disabled={next > myBudget(s)} onClick={() => up((x) => bid(x, i))}>
-              Поставить {next}
+              {next}
             </button>
             {limit > next && (
-              <button type="button" className="ghost small" onClick={() => up((x) => bidUpTo(x, i, limit))}>
-                Торговаться до {limit}
+              <button type="button" className="ghost small" title="торговаться, пока выгодно" onClick={() => up((x) => bidUpTo(x, i, limit))}>
+                до {limit}
               </button>
             )}
           </div>
@@ -226,7 +190,7 @@ function Ledger({ s }: { s: State }) {
         </li>
       ))}
       <li className="total">
-        <span>Итого за год (в пересчёте на овец)</span>
+        <span>Итого, в овцах</span>
         <b>{total > 0 ? `+${total}` : total}</b>
       </li>
     </ul>
@@ -238,26 +202,13 @@ function FeedBox({ s }: { s: State }) {
   const sp = springNow(s);
   return (
     <section className="p2-box p2-feed">
-      <p>
-        Старики говорят: <b>жұт этой зимой — {Math.round(s.zhutOmen * 100)} %</b>. В жұт трава под ледяной коркой, кони пробивают её копытами.
+      <p title={`трава ${f.grass} · сено ${f.hay} · кони ${f.lead}`}>
+        Жұт <b>{Math.round(s.zhutOmen * 100)} %</b> · корм <b>{f.total}</b> на {s.sheep}🐑
+        {f.hungry > 0 ? <span className="warn"> · голодных {f.hungry}</span> : f.zhutHungry > 0 ? <span> · в жұт голодных {f.zhutHungry}</span> : <span className="ok"> · всех прокормишь</span>}
       </p>
       <p>
-        <b>Корм на зиму:</b> трава {f.grass} + сено {f.hay} + кони на тебеневке {f.lead} = <b>{f.total}</b> на {s.sheep} овец
-      </p>
-      {f.hungry > 0 ? (
-        <p className="warn">
-          Голодных будет {f.hungry}, в жұт — {f.zhutHungry}
-        </p>
-      ) : f.zhutHungry > 0 ? (
-        <p>
-          Всех прокормишь. В жұт трава под льдом — голодных {f.zhutHungry}
-        </p>
-      ) : (
-        <p className="ok">Всех прокормишь даже в жұт</p>
-      )}
-      <p>
-        К весне с ягнятами: ~<b>{sp.normal}</b> овец в обычную зиму, ~<b>{sp.zhut}</b> в жұт
-        {s.pledge ? ` (минус ${s.pledge} бию)` : ''}
+        Весной ~<b>{sp.normal}</b>🐑, в жұт ~<b>{sp.zhut}</b>
+        {s.pledge ? <small> (−{s.pledge} бию)</small> : null}
       </p>
     </section>
   );
@@ -278,34 +229,27 @@ export function Proto2() {
           <>
             <h1>Бай</h1>
             <p className="lead">
-              Восемь кочевых лет. Каждый год — торг у бия за зимовку, лето на жайлау, осенний базар и зима. Стань баем: богатство {BAI.wealth} и уважение {BAI.bedel}. Три соседних аула идут к тому же.
+              8 лет. Стань баем: богатство {BAI.wealth} и уважение {BAI.bedel}.
             </p>
             <div className="p2-starts">
               {STARTS.map((st) => (
                 <button key={st.id} type="button" className="p2-start" onClick={() => up((x) => chooseStart(x, st.id))}>
                   <h3>{st.title}</h3>
                   <p className="rule">{st.rule}</p>
-                  <p className="weak">Слабость: {st.weak}</p>
+                  <p className="weak">− {st.weak}</p>
                   <small>
                     🐑 {st.sheep} · 🐎 {st.horses} · 🐫 {st.camels} · 🪙 {st.silver} · 🤝 {st.bedel}
                   </small>
                 </button>
               ))}
             </div>
-            <Herd s={{ ...s, sheep: 0, horses: 0, camels: 0 }} />
           </>
         )}
 
         {s.phase === 'auction' && (
           <>
-            <h2>Сход у бия: право на зимовку</h2>
+            <h2>Торг за зимовку</h2>
             <Hint s={s} on={showHints} />
-            <section className="p2-rules">
-              <b>Как идёт торг.</b> Бий выставил три зимовки, а аулов четыре — кто-то останется без. Ставка — ягнята, которые отдашь бию весной, шаг {BID_STEP}. Соседи перебивают, пока им выгодно; кого выбили, идёт на другую зимовку и выбивает слабого. Держать ставку можно только на одной. «Бий, решай» — и
-              зимовки уходят тем, кто ведёт.
-              {s.start === 'rod' && ' Тебе ставки обходятся на треть дешевле.'}
-              {s.start === 'kedei' && ' Соседи тебя жалеют и уступают раньше.'}
-            </section>
             <Standings s={s} budgets />
             <div className="p2-lots">
               {s.lots.map((l, i) => (
@@ -314,13 +258,13 @@ export function Proto2() {
             </div>
             {s.auctionLog.length > 0 && (
               <ul className="p2-log">
-                {s.auctionLog.slice(-5).map((t, i) => (
+                {s.auctionLog.slice(-3).map((t, i) => (
                   <li key={i}>{t}</li>
                 ))}
               </ul>
             )}
             <button type="button" className="go" onClick={() => up(closeAuction)}>
-              Бий, решай → {mine ? `(зимовка «${mine.name}» — твоя за ${pledgeCost(s, mine.price)} ягнят)` : '(без зимовки)'}
+              Бий, решай → {mine ? `«${mine.name}» за ${pledgeCost(s, mine.price)} ягнят` : 'без зимовки'}
             </button>
           </>
         )}
@@ -330,41 +274,32 @@ export function Proto2() {
             const p = summerPlan(s);
             return (
               <>
-                <h2>Лето на жайлау: кто пасёт, кто на промысле</h2>
+                <h2>Лето: кто пасёт</h2>
                 <Hint s={s} on={showHints} />
                 <section className="p2-box">
-                  <p>
-                    Отара {s.sheep} 🐑, кони {s.horses}, верблюды {s.camels}: нужно пастухов <b>{p.need}</b>. Своих рук в ауле: {s.family}.
-                  </p>
                   <div className="row p2-stepper">
                     <button type="button" onClick={() => up((x) => setHerders(x, x.herders - 1))} disabled={s.herders <= 0}>
                       −
                     </button>
-                    <b>Пасут: {s.herders}</b>
+                    <b>
+                      пасут {s.herders} из {p.need}
+                    </b>
                     <button type="button" onClick={() => up((x) => setHerders(x, x.herders + 1))}>
                       +
                     </button>
                   </div>
                   <p>
-                    К весне при таком нагуле: ~<b>{springNow(s, p.fat).normal}</b> овец (обычная зима)
+                    Весной ~<b>{springNow(s, p.fat).normal}</b>🐑
+                    {p.stray > 0 && <span className="warn"> · разбредутся {p.stray}</span>}
+                    {p.fat > 1 && <span className="ok"> · ягнят +{Math.round((p.fat - 1) * 100)} %</span>}
                   </p>
-                  <ul className="p2-plan">
-                    {p.stray > 0 ? (
-                      <li className="warn">Пастухов не хватает: разбредутся ~{p.stray} овец, скот отощает — весной ягнят на четверть меньше</li>
-                    ) : p.fat > 1 ? (
-                      <li className="ok">Пастухов с запасом: скот нагуляет жир — весной ягнят больше на {Math.round((p.fat - 1) * 100)} %</li>
-                    ) : (
-                      <li>Пастухов ровно сколько нужно</li>
-                    )}
-                    {p.hired > 0 && <li>Наёмных: {p.hired} — заплатишь {p.hireCost} 🪙 ({HIRE_COST} каждому)</li>}
-                    <li>
-                      На промысле: {p.crafters} чел. — +{p.craft} 🪙
-                    </li>
-                    <li>Шерсть и курт: +{p.wool} 🪙</li>
-                  </ul>
+                  <p>
+                    Серебро: +{p.wool + p.craft}🪙{p.crafters > 0 ? ` (промысел ${p.crafters} чел.)` : ''}
+                    {p.hired > 0 && <span> · наём −{p.hireCost}🪙</span>}
+                  </p>
                 </section>
                 <button type="button" className="go" onClick={() => up(endSummer)} disabled={s.silver + p.wool + p.craft < p.hireCost}>
-                  Прожить лето →
+                  Дальше →
                 </button>
               </>
             );
@@ -372,28 +307,25 @@ export function Proto2() {
 
         {s.phase === 'autumn' && (
           <>
-            <h2>Когда сниматься с жайлау?</h2>
+            <h2>Когда сниматься?</h2>
             <Hint s={s} on={showHints} />
-            <p className="lead">
-              Примета: <b>{OMEN_TEXT[s.autumnOmen]}</b>.
-            </p>
+            <p className="lead">{OMEN_TEXT[s.autumnOmen]}</p>
             <div className="p2-choices">
               {LEAVE.map((o, i) => {
                 const out = leaveOutlook(s, i);
                 return (
                   <button key={o.weeks} type="button" className="p2-choice" onClick={() => up((x) => leave(x, i))}>
-                    <b>{o.title}</b>
+                    <b>{o.weeks ? `через ${o.weeks} нед.` : 'сразу'}</b>
                     <span>
-                      К весне ~<b>{out.calm}</b> овец{o.fat > 0 ? `, на базаре дороже на ${Math.round(o.fat * 100)} %` : ''}
+                      → <b>{out.calm}</b>🐑
                     </span>
                     {out.risk > 0 ? (
                       <span className="warn">
-                        {Math.round(out.risk * 100)} % — ранний снег: к весне ~{out.snow}
+                        снег {Math.round(out.risk * 100)} % → {out.snow}
                       </span>
                     ) : (
                       <span>без риска</span>
                     )}
-                    <small>в среднем ~{out.expected}</small>
                   </button>
                 );
               })}
@@ -403,9 +335,8 @@ export function Proto2() {
 
         {s.phase === 'bazaar' && !s.bazaar && (
           <>
-            <h2>На какой базар гнать скот?</h2>
+            <h2>Какой базар?</h2>
             <Hint s={s} on={showHints} />
-            <p className="lead">{canSeePrices(s) ? 'Ты знаешь цены заранее.' : 'Цены узнаешь, когда пригонишь скот.'} В Ташкент — дороже, но нужен верблюд, и часть скота пропадёт в пути.</p>
             <FeedBox s={s} />
             <div className="p2-choices">
               {s.bazaars.map((b) => {
@@ -413,8 +344,8 @@ export function Proto2() {
                 return (
                   <button key={b.id} type="button" className="p2-choice" disabled={blocked} onClick={() => up((x) => goBazaar(x, b.id))}>
                     <b>{b.name}</b>
-                    <span>{canSeePrices(s) ? `овца ${sellPrice(s, b, 'sheep')} · конь ${sellPrice(s, b, 'horse')} · верблюд ${sellPrice(s, b, 'camel')} 🪙` : bazaarRumors(s)[b.id]}</span>
-                    {blocked && <small>нужен верблюд</small>}
+                    <span>{canSeePrices(s) ? `🐑${sellPrice(s, b, 'sheep')} 🐎${sellPrice(s, b, 'horse')} 🐫${sellPrice(s, b, 'camel')} 🪙` : bazaarRumors(s)[b.id]}</span>
+                    {b.far && <small>{blocked ? 'нужен верблюд' : 'далеко: −4 % в пути'}</small>}
                   </button>
                 );
               })}
@@ -433,36 +364,32 @@ export function Proto2() {
                 <FeedBox s={s} />
                 <section className="p2-trade">
                   {ANIMAL_LIST.map((a) => (
-                    <div key={a} className="p2-tradecard">
+                    <div key={a} className="p2-tradecard" title={ANIMALS[a].role}>
                       <b>
-                        {ANIMALS[a].icon} {ANIMALS[a].name}
+                        {ANIMALS[a].icon} {a === 'sheep' ? s.sheep : a === 'horse' ? s.horses : s.camels}
                       </b>
-                      <small>{a === 'horse' ? `Каждый конь ведёт на тебеневку ${horseLead(1, s.start)} овец.` : ANIMALS[a].role}</small>
-                      <p>
-                        Продать по {sellPrice(s, b, a)} 🪙 · купить по {buyPrice(s, b, a)} 🪙
-                      </p>
+                      <small>{a === 'horse' ? `кормит ${horseLead(1, s.start)}🐑` : a === 'camel' ? 'ведёт далеко' : ''}</small>
                       <div className="row">
+                        <button type="button" title="продать" onClick={() => up((x) => sell(x, a, 1))}>
+                          −1 · {sellPrice(s, b, a)}🪙
+                        </button>
                         {a === 'sheep' && (
-                          <button type="button" onClick={() => up((x) => sell(x, a, 1))}>
-                            Продать 1
+                          <button type="button" title="продать пять" onClick={() => up((x) => sell(x, a, 5))}>
+                            −5
                           </button>
                         )}
-                        <button type="button" onClick={() => up((x) => sell(x, a, a === 'sheep' ? 5 : 1))}>
-                          Продать {a === 'sheep' ? 5 : 1}
-                        </button>
-                        <button type="button" disabled={s.silver < buyPrice(s, b, a)} onClick={() => up((x) => buy(x, a, 1))}>
-                          Купить 1
+                        <button type="button" title="купить" disabled={s.silver < buyPrice(s, b, a)} onClick={() => up((x) => buy(x, a, 1))}>
+                          +1 · {buyPrice(s, b, a)}🪙
                         </button>
                       </div>
                     </div>
                   ))}
-                  <div className="p2-tradecard">
-                    <b>🌾 Сено</b>
-                    <small>Вязанка кормит {HAY_PACK} овец всю зиму — и в жұт. Каждая следующая дороже.</small>
-                    <p>Запасено: {s.hay}</p>
+                  <div className="p2-tradecard" title={`Вязанка кормит ${HAY_PACK} овец всю зиму, и в жұт тоже. Каждая следующая дороже.`}>
+                    <b>🌾 {s.hay}</b>
+                    <small>сено, кормит {HAY_PACK}🐑</small>
                     <div className="row">
                       <button type="button" disabled={s.silver < hayPrice(s)} onClick={() => up(buyHay)}>
-                        Вязанка · {hayPrice(s)} 🪙
+                        +{HAY_PACK} · {hayPrice(s)}🪙
                       </button>
                     </div>
                   </div>
@@ -483,11 +410,11 @@ export function Proto2() {
               {winterOptions(s).map((o) => (
                 <button key={`${o.id}-${o.n}`} type="button" className="p2-choice" disabled={!o.ok} onClick={() => up((x) => winter(x, o.id, o.n))}>
                   <b>{o.title}</b>
-                  <span>{o.text}</span>
+                  <small>{o.text}</small>
                   {o.ok && (
                     <span>
-                      к весне ~<b>{o.normal}</b> овец, в жұт ~<b>{o.zhut}</b>
-                      {o.silver ? ` · +${o.silver} 🪙` : ''}
+                      → <b>{o.normal}</b>🐑 · жұт {o.zhut}
+                      {o.silver ? ` · +${o.silver}🪙` : ''}
                     </span>
                   )}
                   {!o.ok && <small className="warn">{o.reason}</small>}
@@ -500,15 +427,14 @@ export function Proto2() {
         {s.phase === 'report' && (
           <>
             <h2>
-              Итог {s.year}-го года: {s.log.includes('zhut') ? 'был жұт' : 'зима прошла'}
+              Год {s.year}: {s.log.includes('zhut') ? 'был жұт' : 'зима прошла'}
             </h2>
             <Hint s={s} on={showHints} />
             <Ledger s={s} />
-            <section className="p2-box">
-              <b>Соседи за год</b>
+            <section className="p2-box p2-neigh">
               {s.rivals.map((r) => (
                 <p key={r.name}>
-                  {r.name}: {r.note || '—'}
+                  <b>{short(r.name)}</b>: {r.note || '—'}
                 </p>
               ))}
             </section>
@@ -521,27 +447,27 @@ export function Proto2() {
 
         {s.phase === 'fair' && (
           <>
-            <h2>Ярмарка и той</h2>
+            <h2>Ярмарка</h2>
             <Hint s={s} on={showHints} />
             <div className="p2-choices">
               {fairOffers(s).map((u) => (
                 <button key={u.id} type="button" className="p2-choice" disabled={s.silver < u.cost} onClick={() => up((x) => buyFair(x, u.id))}>
                   <b>{u.title}</b>
-                  <span>{u.text}</span>
-                  <small>{u.cost} 🪙</small>
+                  <small>{u.text}</small>
+                  <span>{u.cost}🪙</span>
                 </button>
               ))}
             </div>
             <section className="p2-box">
               <p>
-                Той для соседей: каждые 2 овцы — 1 уважение{s.start === 'rod' ? ' (тебе вдвое больше)' : ''}. Уважение {s.bedel} / {BAI.bedel}.
+                Той · 🤝 {s.bedel} / {BAI.bedel}
               </p>
               <div className="row">
                 <button type="button" disabled={s.sheep < 20} onClick={() => up((x) => toi(x, 10))}>
-                  Малый той · 10 овец
+                  −10🐑 → +{s.start === 'rod' ? 10 : 5}🤝
                 </button>
                 <button type="button" disabled={s.sheep < 50} onClick={() => up((x) => toi(x, 40))}>
-                  Большой той · 40 овец
+                  −40🐑 → +{s.start === 'rod' ? 40 : 20}🤝
                 </button>
               </div>
               {s.log
@@ -584,7 +510,7 @@ export function Proto2() {
 
         {s.phase !== 'start' && s.year === 1 && (
           <label className="hint">
-            <input type="checkbox" checked={hints} onChange={(e) => setHints(e.target.checked)} /> подсказки первого года
+            <input type="checkbox" checked={hints} onChange={(e) => setHints(e.target.checked)} /> подсказки
           </label>
         )}
       </main>

@@ -26,10 +26,10 @@ export interface Start {
 }
 
 export const STARTS: Start[] = [
-  { id: 'kedei', title: 'Кедей-подпасок', rule: 'Соседи жалеют тебя и уступают на торге. Зимой можешь уйти в город на заработки.', weak: 'Ни коня, ни верблюда', sheep: 20, horses: 0, camels: 0, silver: 12, bedel: 5 },
-  { id: 'rod', title: 'Сын обедневшего рода', rule: 'Бий помнит твоего отца: ставки обходятся на треть дешевле. Уважение за той — вдвое.', weak: 'Один конь, серебра почти нет', sheep: 25, horses: 1, camels: 0, silver: 5, bedel: 15 },
-  { id: 'zhylqy', title: 'Жылқышы', rule: 'Твои кони ведут на тебеневку в полтора раза больше овец — табун почти заменяет зимовку. Кони на базаре дороже на треть.', weak: 'Овец мало — приплод медленный', sheep: 12, horses: 4, camels: 0, silver: 5, bedel: 8 },
-  { id: 'saudager', title: 'Саудагер с верблюдом', rule: 'Видишь цены всех базаров заранее и продаёшь на четверть дороже. Платишь бию серебром — 4 за ягнёнка. Верблюд открывает дальние зимовки и Ташкент.', weak: 'Мало маток, нет коней', sheep: 24, horses: 0, camels: 1, silver: 30, bedel: 8 },
+  { id: 'kedei', title: 'Кедей-подпасок', rule: 'Соседи уступают тебе на торге. Зимой можно уйти на заработки.', weak: 'Ни коня, ни верблюда', sheep: 20, horses: 0, camels: 0, silver: 12, bedel: 5 },
+  { id: 'rod', title: 'Сын обедневшего рода', rule: 'Ставки у бия на треть дешевле, уважение за той — вдвое.', weak: 'Нет серебра', sheep: 25, horses: 1, camels: 0, silver: 5, bedel: 15 },
+  { id: 'zhylqy', title: 'Жылқышы', rule: 'Кони кормят зимой в полтора раза больше овец и дороже на базаре.', weak: 'Мало овец', sheep: 12, horses: 4, camels: 0, silver: 5, bedel: 8 },
+  { id: 'saudager', title: 'Саудагер с верблюдом', rule: 'Знаешь цены базаров, продаёшь дороже, платишь бию серебром. Верблюд ведёт далеко.', weak: 'Нет коней', sheep: 24, horses: 0, camels: 1, silver: 30, bedel: 8 },
 ];
 
 /** Роль каждого скота — показывается игроку. */
@@ -751,26 +751,26 @@ function saunDeal(s: State, want: number): { ri: number; n: number; keep: number
 function hungryCounts(s: State): { n: number; label: string }[] {
   const h = hungryNow(s);
   const out: { n: number; label: string }[] = [];
-  if (h.normal >= 3) out.push({ n: h.normal, label: 'голодных в обычную зиму' });
-  if (h.zhut >= 3 && h.zhut !== h.normal) out.push({ n: h.zhut, label: 'кого не прокормить в жұт' });
+  if (h.normal >= 3) out.push({ n: h.normal, label: 'голодные в обычную зиму' });
+  if (h.zhut >= 3 && h.zhut !== h.normal) out.push({ n: h.zhut, label: 'все, кого не прокормить в жұт' });
   return out;
 }
 
 /** Варианты зимовки с честным прогнозом: сколько овец будет к весне с ягнятами. */
 export function winterOptions(s: State): WinterOption[] {
   const base = springSheep(myFeed(s));
-  const out: WinterOption[] = [{ id: 'stay', n: 0, title: 'Зимовать всем аулом', text: 'Весь скот при тебе. Голодные овцы гибнут чаще и плохо ягнятся.', normal: base.normal, zhut: base.zhut, silver: 0, ok: true }];
+  const out: WinterOption[] = [{ id: 'stay', n: 0, title: 'Зимовать как есть', text: 'Весь скот при тебе', normal: base.normal, zhut: base.zhut, silver: 0, ok: true }];
   const counts = hungryCounts(s);
   if (!counts.length) {
-    out.push({ id: 'sogym', n: 0, title: 'Соғым или саун', text: 'Забить голодных на мясо или отдать соседу на зимовку.', normal: base.normal, zhut: base.zhut, silver: 0, ok: false, reason: 'корма хватит всем даже в жұт' });
+    out.push({ id: 'sogym', n: 0, title: 'Соғым или саун', text: 'Забить голодных или отдать соседу', normal: base.normal, zhut: base.zhut, silver: 0, ok: false, reason: 'корма хватит всем' });
   }
   for (const c of counts) {
     const after = springSheep(myFeed(s, { sheep: s.sheep - c.n }));
     out.push({
       id: 'sogym',
       n: c.n,
-      title: `Соғым: забить ${c.n} овец (${c.label})`,
-      text: 'Голодные и так плохо зимуют. Мясо продашь — серебро не мёрзнет.',
+      title: `Соғым: забить ${c.n} 🐑`,
+      text: c.label,
       normal: after.normal,
       zhut: after.zhut,
       silver: c.n * SOGYM_PRICE,
@@ -785,8 +785,8 @@ export function winterOptions(s: State): WinterOption[] {
     out.push({
       id: 'saun',
       n: c.n,
-      title: `Саун: отдать ${deal.n} овец на зимовку ${s.rivals[deal.ri].name}`,
-      text: `У него корма с запасом. Весной вернёт ${back}, треть оставит себе — сосед станет богаче.`,
+      title: `Саун: ${deal.n} 🐑 к соседу`,
+      text: `${s.rivals[deal.ri].name.replace('аул ', '')} вернёт ${back}, ${deal.keep} оставит себе`,
       normal: after.normal + back,
       zhut: after.zhut + back,
       silver: 0,
@@ -794,11 +794,11 @@ export function winterOptions(s: State): WinterOption[] {
     });
   }
   if (counts.length && !counts.some((c) => saunDeal(s, c.n))) {
-    out.push({ id: 'saun', n: 0, title: 'Саун: отдать голодных соседу', text: 'Сосед с лишним кормом взял бы твоих овец за треть.', normal: base.normal, zhut: base.zhut, silver: 0, ok: false, reason: 'ни у кого нет лишнего корма' });
+    out.push({ id: 'saun', n: 0, title: 'Саун', text: 'Отдать голодных соседу за треть', normal: base.normal, zhut: base.zhut, silver: 0, ok: false, reason: 'у соседей нет лишнего корма' });
   }
   if (s.start === 'kedei') {
     const left = workLoss(s);
-    out.push({ id: 'work', n: 0, title: 'Уйти на заработки в город', text: `Серебро в дом, но без хозяина пастухи недоглядят: минус ~${left} овец.`, normal: base.normal - left, zhut: base.zhut - left, silver: workPay(s), ok: true });
+    out.push({ id: 'work', n: 0, title: 'Уйти на заработки', text: `без хозяина недоглядят ~${left} 🐑`, normal: base.normal - left, zhut: base.zhut - left, silver: workPay(s), ok: true });
   }
   return out;
 }
@@ -918,12 +918,12 @@ export interface Upgrade {
 }
 
 export const FAIR: Upgrade[] = [
-  { id: 'qora', title: 'Қора — тёплые кошары', text: 'Зимой гибнет на 40 % меньше — и сытых, и голодных', cost: 35 },
-  { id: 'dogs', title: 'Төбеттер', text: 'Волки у зимовки почти не страшны', cost: 15 },
-  { id: 'scribe', title: 'Грамотный писарь', text: 'Видишь цены всех базаров заранее', cost: 20, ownedBy: 'saudager' },
-  { id: 'hands', title: 'Подросли сыновья', text: '+1 свои руки навсегда: пастух или промысел', cost: 20 },
-  { id: 'loom', title: 'Ткацкий станок', text: 'Шерсти и курта вдвое больше каждое лето', cost: 25 },
-  { id: 'elder', title: 'Аксакал при ауле', text: 'Каждую весну бесплатно говорит про волков и укрытие на всех зимовках', cost: 20 },
+  { id: 'qora', title: 'Қора — тёплые кошары', text: '−40 % потерь зимой', cost: 35 },
+  { id: 'dogs', title: 'Төбеттер', text: 'волки не страшны', cost: 15 },
+  { id: 'scribe', title: 'Грамотный писарь', text: 'цены базаров заранее', cost: 20, ownedBy: 'saudager' },
+  { id: 'hands', title: 'Подросли сыновья', text: '+1 руки навсегда', cost: 20 },
+  { id: 'loom', title: 'Ткацкий станок', text: 'шерсть и курт ×2', cost: 25 },
+  { id: 'elder', title: 'Аксакал при ауле', text: 'каждую весну: волки и укрытие', cost: 20 },
 ];
 
 export function fairOffers(s: State): Upgrade[] {
@@ -969,14 +969,12 @@ function rankTitle(s: State): string {
 
 /** Подсказки первого года: что происходит и что решить. */
 export const HINTS: Partial<Record<Phase, string>> = {
-  auction:
-    'Зимой овцам нужен корм. Без своей зимовки травы нет — кормят только кони и сено, остальные голодают: гибнут и плохо ягнятся. Ставка — ягнята, которые отдашь бию весной. Прикидка под каждой зимовкой показывает, до какой ставки она тебе выгодна.',
-  summer: 'Один пастух ведёт 50 овец (конь и верблюд — как 3 овцы). Лишний пастух — жирнее скот и больше ягнят. Свободные руки — на промысел, это серебро.',
-  autumn: 'Чем дольше на жайлау, тем жирнее матки — весной больше ягнят, на базаре дороже. Но ранний снег на перегоне бьёт по отаре. Смотри на приметы.',
-  bazaar: 'Здесь решается зима. Голодных овец можно накормить сеном или конями (каждый ведёт 6 на тебеневку) — или продать лишних, пока они в цене.',
-  winter: 'Жұт объявлен заранее числом. Голодных овец можно забить на соғым или отдать соседу, у которого корма с запасом.',
-  report: 'Разбор года: откуда пришла прибыль и где ты потерял. Весной — приплод и плата бию.',
-  fair: 'Улучшения навсегда меняют хозяйство. Той тратит овец, но без уважения баем не стать.',
+  auction: 'Без зимовки овцы голодают. Ставка — ягнята, отдашь бию весной.',
+  summer: 'Один пастух на 50 овец. Лишний — больше ягнят, свободный — серебро.',
+  autumn: 'Дольше на жайлау — больше ягнят, но ранний снег бьёт по отаре.',
+  bazaar: 'Голодных корми сеном и конями — или продай.',
+  winter: 'Голодных можно забить или отдать соседу.',
+  fair: 'Без уважения баем не стать.',
 };
 
 /** Торговаться шагами, пока не поведёшь или цена не превысит предел. */
@@ -1012,12 +1010,12 @@ export function bazaarRumors(s: State): Record<string, string> {
   const best = (a: Animal, hi: boolean) => near.reduce((x, y) => ((hi ? y.price[a] > x.price[a] : y.price[a] < x.price[a]) ? y : x));
   for (const b of near) {
     const notes: string[] = [];
-    if (best('sheep', true) === b) notes.push('овец берут дороже всех');
-    if (best('sheep', false) === b) notes.push('овцы дешёвые');
-    if (best('horse', false) === b) notes.push('коней пригнали много — дешевле');
-    if (best('horse', true) === b) notes.push('кони в цене');
-    if (best('camel', false) === b) notes.push('верблюды дешевле');
-    out[b.id] = notes.length ? `Говорят: ${notes.join(', ')}` : 'Слухов нет';
+    if (best('sheep', true) === b) notes.push('🐑 дороже');
+    if (best('sheep', false) === b) notes.push('🐑 дешевле');
+    if (best('horse', false) === b) notes.push('🐎 дешевле');
+    if (best('horse', true) === b) notes.push('🐎 дороже');
+    if (best('camel', false) === b) notes.push('🐫 дешевле');
+    out[b.id] = notes.length ? `слух: ${notes.join(' · ')}` : 'слухов нет';
   }
   return out;
 }

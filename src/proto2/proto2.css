@@ -68,3 +68,11 @@ h2 { font-size: 28px; color: #a3271f; }
 .p2-plan { margin: 8px 0 0; padding-left: 18px; }
 .p2-plan li { margin: 3px 0; }
 .p2-feed { border-left: 3px solid #b58a4a; }
+
+/* меньше текста */
+.p2-facts { display: flex; gap: 12px; margin: 4px 0 6px; }
+.p2-scouts { display: flex; flex-wrap: wrap; gap: 4px; }
+.p2-scouts button { font-size: 12px; padding: 3px 8px; }
+.p2-stand li { display: grid; grid-template-columns: 1.4fr 1fr auto; gap: 8px; align-items: baseline; }
+.p2-neigh p { margin: 2px 0; font-size: 14px; }
+.p2-scouts button { display: inline-block; width: auto; margin: 0; }
