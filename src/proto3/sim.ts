@@ -37,7 +37,7 @@ export const STARTS: Start[] = [
   },
   {
     id: 'mirza', name: 'Сабыр', who: 'Сын разорившегося бая', line: 'Большая юрта, громкое имя — и долг.',
-    perk: 'Род уважает: помощь родни больше. Долг Есіму 40🐑', sheep: 6, horses: 1, silver: 15, hay: 0, yurt: 2, bedel: 30,
+    perk: 'Род уважает: помощь родни больше. Долг Есіму 40🐑', sheep: 6, horses: 1, silver: 15, hay: 0, yurt: 2, bedel: 22,
     people: [{ name: 'Сабыр', role: 'hero' }, { name: 'старый слуга Жаке', role: 'kin' }], debt: 40,
   },
 ];
