@@ -51,3 +51,20 @@ h2 { font-size: 28px; color: #a3271f; }
 .p2-herd > div, .p2-tradecard { background: #fbf6ec; border: 1px solid #d8c7a4; border-radius: 12px; padding: 10px 12px; display: grid; gap: 4px; }
 .p2-herd small, .p2-tradecard small { color: #6b5b45; }
 .p2-tradecard p { margin: 0; }
+.p2-stand { background: #2a231c; color: #f4ead8; border-radius: 12px; padding: 10px 14px; }
+.p2-stand ol { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 2px; }
+.p2-stand li { display: flex; justify-content: space-between; gap: 10px; }
+.p2-stand li.me { color: #e0a63e; font-weight: 700; }
+.p2-scouts { flex-direction: column; }
+.p2-scouts button { text-align: left; }
+.p2-scouts button.done { background: #eef5e6; color: #4f7a3a; border-color: #b8d0a4; opacity: 1; }
+.p2-choice .ok, .p2-choice .warn { font-size: 14px; }
+
+/* итерация 4 */
+.p2-q { color: #8a6a3a; font-weight: normal; }
+.p2-stand li small { color: #8a7a66; font-weight: normal; }
+.p2-stepper { align-items: center; gap: 12px; }
+.p2-stepper b { min-width: 90px; text-align: center; }
+.p2-plan { margin: 8px 0 0; padding-left: 18px; }
+.p2-plan li { margin: 3px 0; }
+.p2-feed { border-left: 3px solid #b58a4a; }
