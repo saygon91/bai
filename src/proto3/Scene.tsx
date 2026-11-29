@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { season, type Obj, type State } from './sim';
+import { herdInfo, jobs, season, type Obj, type State } from './sim';
 
 const SKY: [string, string][] = [
   ['#bcd9e2', '#f1ead9'],
@@ -9,6 +9,24 @@ const SKY: [string, string][] = [
 ];
 const GROUND = ['#9db45a', '#c3b062', '#b48f50', '#eceeec'];
 const FAR = ['#8fa37a', '#a99f72', '#9a8463', '#c9d0d6'];
+
+/** где стоит человек, занятый делом, и подпись над ним */
+export const SPOT: Record<string, { x: number; y: number; tag: string }> = {
+  lambing: { x: 545, y: 398, tag: 'окот' },
+  shear: { x: 640, y: 398, tag: 'стрижка' },
+  jailau: { x: 760, y: 236, tag: 'на жайляу' },
+  foals: { x: 245, y: 322, tag: 'случка' },
+  hay: { x: 128, y: 296, tag: 'сенокос' },
+  guard: { x: 772, y: 412, tag: 'дозор' },
+  hunt: { x: 40, y: 250, tag: 'охота' },
+  work: { x: 330, y: 246, tag: 'у Есіма' },
+  yurt: { x: 300, y: 330, tag: 'ставит юрту' },
+  qora: { x: 580, y: 300, tag: 'строит кору' },
+  marry: { x: 380, y: 246, tag: 'сватается' },
+  bazaar: { x: 640, y: 256, tag: 'на базаре' },
+  event: { x: 200, y: 246, tag: 'в пути' },
+};
+export interface Fx { id: number; text: string; x: number; y: number }
 
 function Hot({ obj, sel, badge, onPick, label, children }: { obj: Obj; sel: Obj | null; badge: number; onPick(o: Obj): void; label: string; children: ReactNode }) {
   return (
@@ -96,7 +114,7 @@ function Wolf({ x, y }: { x: number; y: number }) {
   );
 }
 
-export function Scene({ s, sel, badges, onPick }: { s: State; sel: Obj | null; badges: Record<Obj, number>; onPick(o: Obj): void }) {
+export function Scene({ s, sel, badges, onPick, fx }: { s: State; sel: Obj | null; badges: Record<Obj, number>; onPick(o: Obj): void; fx?: Fx | null }) {
   const se = season(s);
   const [sky1, sky2] = SKY[se];
   const winter = se === 3;
@@ -117,7 +135,24 @@ export function Scene({ s, sel, badges, onPick }: { s: State; sel: Obj | null; b
   const w = 100 + s.yurt * 26;
   const yurtY = 312;
   const hayH = Math.min(70, Math.sqrt(s.hay) * 6);
-  const kin = s.people.filter((p) => p.role !== 'hero');
+  // кто чем занят; свободные стоят у отары пастухами
+  const acting = s.phase === 'act';
+  const job = acting ? jobs(s) : s.people.map(() => null);
+  const stray = acting ? herdInfo(s).unattended : 0;
+  const strayIcons = Math.min(iconsOwn, Math.ceil(stray / per));
+  const seen: Record<string, number> = {};
+  let herder = 0;
+  const folk = s.people.map((p, i) => {
+    const j = job[i];
+    let x: number, y: number, tag: string | null = null;
+    if (j && SPOT[j]) {
+      const k = (seen[j] = (seen[j] ?? 0) + 1) - 1;
+      x = SPOT[j].x + k * 24; y = SPOT[j].y; tag = SPOT[j].tag;
+    } else {
+      x = 452 - (herder % 3) * 26; y = 372 + Math.floor(herder / 3) * 30 + (herder % 2) * 8; herder++;
+    }
+    return { p, x, y, tag, hero: p.role === 'hero' };
+  });
 
   return (
     <svg className="p3-scene" viewBox="0 0 800 450" role="group" aria-label="Аул">
@@ -203,37 +238,70 @@ export function Scene({ s, sel, badges, onPick }: { s: State; sel: Obj | null; b
       {/* отара */}
       <Hot obj="herd" sel={sel} badge={badges.herd} onPick={onPick} label="Отара">
         <rect x="460" y="306" width="335" height="140" fill="transparent" />
-        {sheepIcons.map((p, i) => <Sheep key={i} x={p.x} y={p.y} grey={p.grey} />)}
+        {sheepIcons.map((p, i) =>
+          i >= iconsOwn - strayIcons && i < iconsOwn ? null : <Sheep key={i} x={p.x} y={p.y} grey={p.grey} />,
+        )}
         {Array.from({ length: s.dogs }, (_, i) => <Dog key={i} x={466 + i * 6} y={420 - i * 30} />)}
         <text x="625" y="444" textAnchor="middle" className="p3-label">
-          отара · 🐑{own}{saun ? ` + ${saun} Есіма` : ''}{per > 1 ? ` (значок = ${per})` : ''}
+          отара · 🐑{own}{saun ? ` + ${saun} Есіма` : ''}{per > 1 ? ` (значок = ${per})` : ''} · жир {Math.round(s.fat * 100)}%
         </text>
         <Badge x={780} y={316} n={badges.herd} />
       </Hot>
+
+      {/* овцы без пастуха уходят к волкам */}
+      {strayIcons > 0 && (
+        <g className="p3-stray">
+          {Array.from({ length: Math.min(strayIcons, 8) }, (_, i) => (
+            <Sheep key={i} x={592 + (i % 4) * 22} y={262 + Math.floor(i / 4) * 15 + (i % 2) * 5} />
+          ))}
+          <path d="M560 300 q30 -10 30 -30" stroke="#a3271f" strokeWidth="1.5" strokeDasharray="4 4" fill="none" />
+          <text x="626" y="304" textAnchor="middle" className="p3-label warn">⚠ {stray}🐑 без пастуха</text>
+        </g>
+      )}
 
       {/* волки */}
       {Array.from({ length: s.wolves }, (_, i) => <Wolf key={i} x={778 - i * 4} y={268 + i * 22} />)}
 
       {/* семья */}
       <Hot obj="family" sel={sel} badge={badges.family} onPick={onPick} label="Семья и работники">
-        <rect x="40" y="320" width="330" height="125" fill="transparent" />
-        {kin.map((p, i) => (
-          <Person
-            key={i}
-            x={168 + i * 34}
-            y={418 - (i % 2) * 6}
-            k={p.role === 'hired' || p.name === 'беглый' ? 0.9 : 1}
-            coat={p.role === 'wife' ? '#a3271f' : p.role === 'hired' ? '#7a6a52' : '#3f6f9a'}
-            hat={p.role === 'wife' ? 'scarf' : p.role === 'hired' ? 'none' : 'kalpak'}
-          />
-        ))}
+        <rect x="40" y="380" width="240" height="70" fill="transparent" />
+        {/* очаг с казаном — дом семьи */}
+        <path d="M68 428 L84 390 L100 428" stroke="#3a2a1e" strokeWidth="2.5" fill="none" />
+        <path d="M71 402 h26 q-2 15 -13 15 q-11 0 -13 -15 z" fill="#3a3330" />
+        {<path d="M77 428 q7 -16 14 0 q-7 -6 -14 0" fill="#e07a2e" className="p3-fire" />}
         {Array.from({ length: Math.min(4, s.kids) }, (_, i) => (
-          <Person key={`k${i}`} x={168 + kin.length * 34 + i * 20} y={424} k={0.55} coat="#c8922e" hat="none" />
+          <Person key={`k${i}`} x={120 + i * 18} y={428} k={0.55} coat="#c8922e" hat="none" />
         ))}
-        <Person x={110} y={438} k={1.75} coat="#1f2b4d" />
-        <text x="200" y="446" textAnchor="middle" className="p3-label">{s.hero} и семья · 👥{s.people.length}</text>
-        <Badge x={350} y={336} n={badges.family} />
+        <text x="150" y="446" textAnchor="middle" className="p3-label">семья · 👥{s.people.length}{s.kids ? ` · детей ${s.kids}` : ''}</text>
+        <Badge x={250} y={400} n={badges.family} />
       </Hot>
+
+      {/* люди: у дела — с подписью, свободные — пастухи у отары */}
+      <g className="p3-folk" aria-hidden>
+        {folk.map(({ p, x, y, tag, hero }, i) => (
+          <g key={i} className="p3-man" style={{ transform: `translate(${x}px, ${y}px)` }}>
+            <Person
+              x={0} y={0}
+              k={hero ? 1.25 : p.role === 'hired' ? 0.9 : 1}
+              coat={hero ? '#1f2b4d' : p.role === 'wife' ? '#a3271f' : p.role === 'hired' ? '#7a6a52' : '#3f6f9a'}
+              hat={p.role === 'wife' ? 'scarf' : p.role === 'hired' ? 'none' : 'kalpak'}
+            />
+            {!tag && <path d="M12 0 L18 -52 q4 -6 8 -2" stroke="#5b4a35" strokeWidth="2.5" fill="none" />}
+            {hero && <text y={tag ? -110 : -90} textAnchor="middle" className="p3-label">{s.hero}</text>}
+            {tag && (
+              <g transform={`translate(0 ${hero ? -92 : -80})`}>
+                <rect x={-tag.length * 3.6 - 6} y="-12" width={tag.length * 7.2 + 12} height="17" rx="8" fill="#2a2218" opacity=".85" />
+                <text y="1" textAnchor="middle" className="p3-tag">{tag}</text>
+              </g>
+            )}
+          </g>
+        ))}
+        {acting && herder > 0 && <text x="430" y="446" textAnchor="middle" className="p3-label">пасут: {herder}</text>}
+      </g>
+
+      {fx && (
+        <text key={fx.id} x={fx.x} y={fx.y - 70} textAnchor="middle" className="p3-fx">{fx.text}</text>
+      )}
 
       {winter && Array.from({ length: 40 }, (_, i) => (
         <circle key={i} cx={(i * 97) % 800} cy={(i * 53) % 440} r={1.6 + (i % 3)} fill="#fff" opacity=".8" className="p3-snow" />

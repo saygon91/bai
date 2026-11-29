@@ -333,6 +333,14 @@ export function doAct(s0: State, id: string): State {
   return s;
 }
 
+/** кто чем занят: для каждого человека — id дела, 'event' (ушёл по событию) или null (пасёт отару) */
+export function jobs(s: State): (string | null)[] {
+  const acts = s.done.filter((id) => ACTS.find((a) => a.id === id)?.dela);
+  const byEvent = Math.max(0, s.used - acts.length);
+  const list: string[] = [...Array(byEvent).fill('event'), ...acts];
+  return s.people.map((_, i) => list[i] ?? null);
+}
+
 /** сколько дел займёт людей сверх свободных — и сколько овец останется без глаза */
 export function riskIfMore(s: State): number {
   const herders = hands(s) - s.used - 1;
@@ -883,7 +891,8 @@ export function choose(s0: State, i: number): State {
 
 export function toAct(s0: State): State {
   const s = structuredClone(s0);
-  // событие и его итог остаются, чтобы показать их строкой над делами
+  s.event = null;
+  s.eventResult = null;
   s.phase = 'act';
   return s;
 }

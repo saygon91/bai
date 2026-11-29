@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import {
   ACTS, GOAL, HAY_PACK, DOG_PRICE, RAM_PRICE, SEASONS, STARTS, TITLES, YEARS, YURT,
   actState, bazaarOpen, choose, doAct, endSeason, eventById, grassText, hayPrice, herdInfo, horsePrice, newGame, nextSeason,
-  ramGain, riskIfMore, season, sheepPrice, title, toAct, trade, tradeWhy, value, winterForecast, year,
+  ramGain, riskIfMore, season, estate, sheepPrice, title, toAct, trade, tradeWhy, value, winterForecast, year,
   type Obj, type StartId, type State, type Trade,
 } from './sim';
-import { Person, Scene } from './Scene';
+import { Person, Scene, SPOT, type Fx } from './Scene';
 
 const KEY = 'bai-proto3';
 const OBJ_NAME: Record<Obj, string> = { herd: 'Отара', horses: 'Табун', yurt: 'Юрта', family: 'Семья', steppe: 'Степь', bazaar: 'Базар' };
@@ -26,6 +26,18 @@ function load(): State | null {
 export function Proto3() {
   const [s, setS] = useState<State | null>(load);
   const [sel, setSel] = useState<Obj | null>(null);
+  const [fx, setFx] = useState<Fx | null>(null);
+  /** сделать дело и показать над сценой, что оно дало */
+  const act = (id: string) => {
+    const a = ACTS.find((x) => x.id === id)!;
+    const sp = SPOT[id];
+    const text = a.hint(s!);
+    const next = doAct(s!, id);
+    if (next !== s) {
+      setS(next);
+      if (sp && text) setFx({ id: Date.now(), text, x: sp.x, y: sp.y });
+    }
+  };
   useEffect(() => {
     try {
       if (s) localStorage.setItem(KEY, JSON.stringify(s));
@@ -45,33 +57,22 @@ export function Proto3() {
   return (
     <div className="p3">
       <TopBar s={s} onRestart={() => window.confirm('Начать заново с выбора героя?') && setS(null)} />
-      <main className={`p3-main${s.phase === 'act' ? ' acting' : ''}`}>
-        <div className="p3-left">
-          <div className="p3-stage">
-            <Scene s={s} sel={sel} badges={badges} onPick={(o) => setSel(sel === o ? null : o)} />
-            {s.phase === 'event' && <EventCard s={s} onChoose={(i) => setS(toAct(choose(s, i)))} />}
-            {s.phase === 'report' && <Report s={s} onGo={() => { setSel(null); setS(nextSeason(s)); }} />}
-          </div>
-          {s.phase === 'act' && (
-            <>
-              <LastReport s={s} />
-              {s.event && s.eventResult && (
-                <p className="p3-last"><b>{eventById(s.event).icon} {eventById(s.event).title}</b><span>{s.eventResult}</span></p>
-              )}
-              <Winter s={s} />
-            </>
-          )}
+      <main className="p3-main">
+        <Calendar s={s} />
+        <div className="p3-stage">
+          <Scene s={s} sel={sel} badges={badges} onPick={(o) => setSel(sel === o ? null : o)} fx={fx} />
+          {s.phase === 'event' && <EventCard s={s} onChoose={(i) => setS(choose(s, i))} onGo={() => setS(toAct(s))} />}
+          {s.phase === 'report' && <Report s={s} onGo={() => { setSel(null); setS(nextSeason(s)); }} />}
         </div>
         {s.phase === 'act' && (
-          <div className="p3-right">
-            <div className="p3-bar2">
-              <Hands s={s} />
-              <button type="button" className="p3-go" onClick={() => { setSel(null); setS(nextSeason(endSeason(s))); }}>
-                Закончить {['весну', 'лето', 'осень', 'зиму'][season(s)]} →
-              </button>
-            </div>
-            <Acts s={s} sel={sel} set={setS} />
-          </div>
+          <>
+            <Hands s={s} />
+            <Winter s={s} />
+            {sel ? <Panel s={s} obj={sel} set={setS} act={act} /> : <p className="p3-tip">Нажми на юрту, отару, табун, семью, степь или базар. Цифра на значке — сколько там дел.</p>}
+            <button type="button" className="p3-go" onClick={() => setS(endSeason(s))}>
+              Закончить {['весну', 'лето', 'осень', 'зиму'][season(s)]} →
+            </button>
+          </>
         )}
       </main>
     </div>
@@ -79,6 +80,7 @@ export function Proto3() {
 }
 
 function TopBar({ s, onRestart }: { s: State; onRestart(): void }) {
+  const [open, setOpen] = useState(false);
   const v = value(s);
   const t = title(s);
   return (
@@ -93,12 +95,18 @@ function TopBar({ s, onRestart }: { s: State; onRestart(): void }) {
         <span title="сено">🌾 {s.hay}</span>
         <span title="уважение">🤝 {s.bedel}</span>
       </div>
-      <div className="p3-goal" title={`Богатство: овцы + кони×5 + серебро/6 + хозяйство (юрта, кора, порода). ${TITLES.map((x) => `${x.name} от ${x.from}`).join(', ')}`}>
-        <span>до Бая</span>
+      <div className="p3-goal">
+        <button type="button" className="p3-goalbtn" onClick={() => setOpen(!open)} aria-expanded={open}>до Бая ⓘ</button>
         <div className="p3-bar"><i style={{ width: `${Math.min(100, (v / GOAL) * 100)}%` }} /></div>
         <b>{v}/{GOAL}</b>
         <button type="button" className="p3-restart" onClick={onRestart} title="Новая игра">↺</button>
       </div>
+      {open && (
+        <div className="p3-worth" onClick={() => setOpen(false)}>
+          <b>Богатство {v}</b> = овцы {s.sheep} + кони {s.horses}×5 = {s.horses * 5} + серебро {s.silver}÷6 = {Math.floor(s.silver / 6)} + хозяйство {estate(s)}
+          <small>Хозяйство — сколько вложено в юрту, кору, породу, собак и беркута. Звания: {TITLES.map((x) => `${x.name} от ${x.from}`).join(' · ')}. Цель за {YEARS} года — Бай, {GOAL}.</small>
+        </div>
+      )}
     </header>
   );
 }
@@ -131,66 +139,50 @@ function Winter({ s }: { s: State }) {
   );
 }
 
-const OBJ_ORDER: Obj[] = ['herd', 'horses', 'steppe', 'yurt', 'family', 'bazaar'];
-
-/** все дела сезона сразу; клик по сцене подсвечивает свою группу */
-function Acts({ s, sel, set }: { s: State; sel: Obj | null; set(s: State): void }) {
+function Panel({ s, obj, set, act }: { s: State; obj: Obj; set(s: State): void; act(id: string): void }) {
   const se = season(s);
+  const acts = ACTS.filter((a) => a.obj === obj && a.seasons.includes(se));
   const risk = riskIfMore(s);
-  const note: Partial<Record<Obj, string>> = {
-    herd: `жир ${Math.round(s.fat * 100)}% · порода ${s.breed}/2 · собак ${s.dogs}`,
-    yurt: `${YURT[s.yurt].name}${s.qora ? ` · кора ${s.qora}` : ''}`,
-    family: `${s.people.map((p) => p.name).join(', ')}${s.kids ? ` · детей ${s.kids}` : ''} · мест ${YURT[s.yurt].cap}`,
-  };
-  useEffect(() => {
-    if (sel) document.getElementById(`p3g-${sel}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }, [sel]);
   return (
-    <section className="p3-groups">
-      {OBJ_ORDER.map((obj) => {
-        const acts = ACTS.filter((a) => a.obj === obj && a.seasons.includes(se) && !(a.id === 'fire' && !s.people.some((p) => p.role === 'hired')));
-        if (!acts.length) return null;
-        return (
-          <div key={obj} id={`p3g-${obj}`} className={`p3-group${sel === obj ? ' sel' : ''}`}>
-            <h3>{OBJ_NAME[obj]} {note[obj] && <small>{note[obj]}</small>}</h3>
-            <div className="p3-acts">
-              {acts.map((a) => {
-                const st = actState(s, a);
-                const done = !a.repeat && s.done.includes(a.id);
-                return (
-                  <button key={a.id} type="button" className={`p3-act${done ? ' done' : ''}`} disabled={!st.ok} onClick={() => set(doAct(s, a.id))}>
-                    <span className="n">{done ? '✓ ' : ''}{a.name}</span>
-                    <span className="h">{a.hint(s)}</span>
-                    <span className="c">
-                      {st.why && !done ? st.why : a.dela ? '1 рука' : 'без руки'}
-                      {st.ok && a.dela && risk > 0 ? <em> · ⚠ {risk}🐑 без пастуха</em> : null}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-            {obj === 'bazaar' && bazaarOpen(s) && <Bazaar s={s} set={set} />}
-          </div>
-        );
-      })}
+    <section className="p3-panel">
+      <h3>{OBJ_NAME[obj]}</h3>
+      {obj === 'family' && (
+        <p className="p3-people">
+          {s.people.map((p) => p.name).join(' · ')}
+          {s.kids ? ` · детей ${s.kids}` : ''} <span className="muted">(юрта вмещает {YURT[s.yurt].cap})</span>
+        </p>
+      )}
+      {obj === 'yurt' && <p className="p3-people">{YURT[s.yurt].name}{s.qora ? ` · кора ${s.qora}` : ''}</p>}
+      {obj === 'herd' && (
+        <>
+          <p className="p3-people">
+            Жир {Math.round(s.fat * 100)}% · порода {s.breed}/2 · собак {s.dogs}
+          </p>
+          <p className="p3-explain">
+            <b>Жир</b> — упитанность отары. Нагуливают летом, на дальнем жайляу втрое быстрее. Жирные овцы
+            осенью дороже на базаре и легче переносят зиму. Кого зимой хватило сена, те весной приносят больше ягнят.
+          </p>
+        </>
+      )}
+      <div className="p3-acts">
+        {acts.length === 0 && <p className="muted">В этот сезон здесь дел нет.</p>}
+        {acts.map((a) => {
+          const st = actState(s, a);
+          const done = !a.repeat && s.done.includes(a.id);
+          return (
+            <button key={a.id} type="button" className={`p3-act${done ? ' done' : ''}`} disabled={!st.ok} onClick={() => act(a.id)}>
+              <span className="n">{done ? '✓ ' : ''}{a.name}</span>
+              <span className="h">{a.hint(s)}</span>
+              <span className="c">
+                {st.why && !done ? st.why : a.dela ? '1 рука' : 'без руки'}
+                {st.ok && a.dela && risk > 0 ? <em> · ⚠ {risk}🐑 без пастуха</em> : null}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {obj === 'bazaar' && bazaarOpen(s) && <Bazaar s={s} set={set} />}
     </section>
-  );
-}
-
-/** итог прошлого сезона — одной строкой над делами */
-function LastReport({ s, last }: { s: State; last?: boolean }) {
-  if (s.turn === 0) return null;
-  const prev = SEASONS[last ? season(s) : (season(s) + 3) % 4].toLowerCase();
-  return (
-    <p className="p3-last">
-      <b>Итог: {prev}</b>
-      {s.report.length === 0 && <span>спокойно</span>}
-      {s.report.map((l, i) => (
-        <span key={i} className={l.n === undefined ? '' : l.n >= 0 ? 'plus' : 'minus'}>
-          {l.icon} {l.text}{l.n !== undefined && <> {l.n > 0 ? '+' : ''}{l.n}{l.icon === '🥩' ? '%' : ''}</>}
-        </span>
-      ))}
-    </p>
   );
 }
 
@@ -214,26 +206,32 @@ function Bazaar({ s, set }: { s: State; set(s: State): void }) {
   );
 }
 
-function EventCard({ s, onChoose }: { s: State; onChoose(i: number): void }) {
+function EventCard({ s, onChoose, onGo }: { s: State; onChoose(i: number): void; onGo(): void }) {
   const e = eventById(s.event!);
   return (
     <div className="p3-over">
       <div className="p3-card">
-        <LastReport s={s} />
         <div className="p3-season">{SEASONS[season(s)]} · год {year(s)}</div>
         <h2><span>{e.icon}</span> {e.title}</h2>
         <p>{e.text(s)}</p>
-        <div className="p3-choices">
-          {e.choices.map((c, k) => {
-            const why = c.why?.(s) ?? null;
-            return (
-              <button key={k} type="button" disabled={!!why} onClick={() => onChoose(k)}>
-                {c.label}
-                {why && <small> — {why}</small>}
-              </button>
-            );
-          })}
-        </div>
+        {s.eventResult ? (
+          <>
+            <p className="p3-result">{s.eventResult}</p>
+            <button type="button" className="p3-go" onClick={onGo}>К делам →</button>
+          </>
+        ) : (
+          <div className="p3-choices">
+            {e.choices.map((c, i) => {
+              const why = c.why?.(s) ?? null;
+              return (
+                <button key={i} type="button" disabled={!!why} onClick={() => onChoose(i)}>
+                  {c.label}
+                  {why && <small> — {why}</small>}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -293,7 +291,6 @@ function EndScreen({ s, onAgain }: { s: State; onAgain(): void }) {
       <p className="lead">
         {s.hero} за {YEARS} года: 🐑 {s.sheep} · 🐎 {s.horses} · 🪙 {s.silver} · 🤝 {s.bedel} → <b>{value(s)}</b> (бай — от {GOAL})
       </p>
-      <LastReport s={s} last />
       <svg viewBox="0 0 300 100" className="p3-chart">
         <polyline points={pts} fill="none" stroke="#a3271f" strokeWidth="3" />
       </svg>
@@ -312,5 +309,26 @@ function CopyJournal({ s }: { s: State }) {
     <button type="button" className="p3-ghost" onClick={() => navigator.clipboard?.writeText(text).then(() => setOk(true), () => setOk(false))}>
       {ok ? 'Скопировано ✓' : 'Скопировать журнал партии'}
     </button>
+  );
+}
+
+const CAL = [
+  ['🐑 окот', '🐎 жеребята', '✂️ стрижка'],
+  ['🥩 нагул жира', '🌾 сенокос', '⛰ жайляу'],
+  ['🌾 сенокос', '🪙 жирные дороже', '💍 сватовство'],
+  ['❄️ едят сено', '🐺 волки злее', '🦊 охота'],
+];
+/** что когда происходит в году — чтобы не запоминать */
+function Calendar({ s }: { s: State }) {
+  const cur = season(s);
+  return (
+    <ol className="p3-cal" aria-label="Год кочевника">
+      {SEASONS.map((name, i) => (
+        <li key={name} className={i === cur ? 'now' : i < cur ? 'past' : ''}>
+          <b>{name}</b>
+          <span>{CAL[i].join(' · ')}</span>
+        </li>
+      ))}
+    </ol>
   );
 }
