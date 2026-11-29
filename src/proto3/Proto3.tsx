@@ -13,7 +13,11 @@ const OBJ_NAME: Record<Obj, string> = { herd: 'Отара', horses: 'Табун'
 function load(): State | null {
   try {
     const raw = localStorage.getItem(KEY);
-    return raw ? (JSON.parse(raw) as State) : null;
+    if (!raw) return null;
+    const s = JSON.parse(raw) as State;
+    // сохранение от другой версии прототипа — начинаем заново
+    if (!s || typeof s.turn !== 'number' || !Array.isArray(s.people) || !s.phase) return null;
+    return s;
   } catch {
     return null;
   }
@@ -40,7 +44,7 @@ export function Proto3() {
 
   return (
     <div className="p3">
-      <TopBar s={s} />
+      <TopBar s={s} onRestart={() => window.confirm('Начать заново с выбора героя?') && setS(null)} />
       <main className="p3-main">
         <div className="p3-stage">
           <Scene s={s} sel={sel} badges={badges} onPick={(o) => setSel(sel === o ? null : o)} />
@@ -62,7 +66,7 @@ export function Proto3() {
   );
 }
 
-function TopBar({ s }: { s: State }) {
+function TopBar({ s, onRestart }: { s: State; onRestart(): void }) {
   const v = value(s);
   const t = title(s);
   return (
@@ -81,6 +85,7 @@ function TopBar({ s }: { s: State }) {
         <span>до Бая</span>
         <div className="p3-bar"><i style={{ width: `${Math.min(100, (v / GOAL) * 100)}%` }} /></div>
         <b>{v}/{GOAL}</b>
+        <button type="button" className="p3-restart" onClick={onRestart} title="Новая игра">↺</button>
       </div>
     </header>
   );
