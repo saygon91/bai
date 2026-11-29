@@ -1,11 +1,12 @@
 /**
  * Прототип 2: «кочевой год как участок Turmoil».
  * Год = уровень: торг у бия за зимовку → лето (пастухи — узкое место) → осень (когда сниматься, базар) → зима (угроза известна числом) → разбор «откуда прибыль» → ярмарка.
- * Проба: Math.random, без тестов.
+ * Төрт түлік: у каждого скота своя роль. Проба: Math.random, без тестов.
  */
 
 export type StartId = 'kedei' | 'rod' | 'zhylqy' | 'saudager';
 export type Phase = 'start' | 'auction' | 'summer' | 'autumn' | 'bazaar' | 'winter' | 'report' | 'fair' | 'end';
+export type Animal = 'sheep' | 'horse' | 'camel';
 
 export interface Start {
   id: StartId;
@@ -20,11 +21,18 @@ export interface Start {
 }
 
 export const STARTS: Start[] = [
-  { id: 'kedei', title: 'Кедей-подпасок', rule: 'Зимой можешь уйти в город на заработки (+серебро) и на сходе ставишь первым.', weak: 'Скота почти нет', sheep: 20, horses: 1, camels: 0, silver: 10, bedel: 5 },
-  { id: 'rod', title: 'Сын обедневшего рода', rule: 'Ставки у бия на треть дешевле, уважение копится вдвое быстрее.', weak: 'Мало скота, медленный рост', sheep: 25, horses: 1, camels: 0, silver: 5, bedel: 15 },
-  { id: 'zhylqy', title: 'Жылқышы', rule: 'Лошади пробивают наст: при жұте теряешь вдвое меньше. Кони на базаре дороже.', weak: 'Мало овец — медленный приплод', sheep: 15, horses: 6, camels: 0, silver: 5, bedel: 8 },
-  { id: 'saudager', title: 'Саудагер с верблюдом', rule: 'Знаешь цены всех базаров заранее и можешь гнать скот в дальний город.', weak: 'Хрупок к жұту, мало маток', sheep: 18, horses: 1, camels: 1, silver: 25, bedel: 8 },
+  { id: 'kedei', title: 'Кедей-подпасок', rule: 'Зимой можешь уйти в город на заработки (+серебро). Соседи тебя не боятся и реже перебивают на торге.', weak: 'Скота почти нет', sheep: 20, horses: 0, camels: 0, silver: 12, bedel: 5 },
+  { id: 'rod', title: 'Сын обедневшего рода', rule: 'Ставки у бия на треть дешевле, уважение за той — вдвое.', weak: 'Мало скота, медленный рост', sheep: 25, horses: 1, camels: 0, silver: 5, bedel: 15 },
+  { id: 'zhylqy', title: 'Жылқышы', rule: 'Твои кони прикрывают зимой вдвое больше овец, кони на базаре дороже на треть.', weak: 'Мало овец — медленный приплод', sheep: 12, horses: 5, camels: 0, silver: 5, bedel: 8 },
+  { id: 'saudager', title: 'Саудагер с верблюдом', rule: 'Видишь цены всех базаров заранее, продаёшь на четверть дороже.', weak: 'Хрупок к жұту, мало маток', sheep: 16, horses: 0, camels: 1, silver: 25, bedel: 8 },
 ];
+
+/** Роль каждого скота — показывается игроку. */
+export const ANIMALS: Record<Animal, { name: string; icon: string; role: string }> = {
+  sheep: { name: 'Овцы', icon: '🐑', role: 'Главный приплод (почти удваиваются за год) и шерсть. Зимой хрупкие.' },
+  horse: { name: 'Кони', icon: '🐎', role: 'Зимой пробивают наст копытами: один конь спасает от холода до 8 овец. Растут медленно, дорогие.' },
+  camel: { name: 'Верблюды', icon: '🐫', role: 'Везут юрту и скарб: без верблюда не дойти до дальней зимовки и дальнего базара.' },
+};
 
 export interface Lot {
   id: string;
@@ -37,10 +45,14 @@ export interface Lot {
   shelterKnown: boolean;
   wolves: boolean;
   wolvesKnown: boolean;
-  /** риск жұта здесь, правда */
   zhut: number;
-  /** какие разведки уже были */
+  zhutKnown: boolean;
+  /** дальняя — нужен верблюд */
+  far: boolean;
   scouted: string[];
+  /** текущая ставка и кто ведёт */
+  price: number;
+  leader: 'me' | number | null;
 }
 
 export interface Rival {
@@ -57,8 +69,7 @@ export interface Bazaar {
   id: string;
   name: string;
   far: boolean;
-  sheepPrice: number;
-  horsePrice: number;
+  price: Record<Animal, number>;
 }
 
 export interface State {
@@ -77,21 +88,23 @@ export interface State {
   upgrades: string[];
   lots: Lot[];
   rivals: Rival[];
-  auction: { lot: number; price: number; leader: 'me' | number | null; log: string[] } | null;
+  auctionLog: string[];
   qystau: Lot | null;
   bazaars: Bazaar[];
   bazaar: string | null;
-  soldSheep: number;
-  soldHorses: number;
-  soldSilver: number;
+  traded: Record<Animal, number>;
+  tradeSilver: number;
+  tradeValue: number;
   ledger: Line[];
   log: string[];
   winterOmen: number;
   history: { year: number; value: number; bedel: number }[];
+  ruined: boolean;
 }
 
 export const YEARS = 8;
 export const SHEEP_PER_HAND = 50;
+export const VALUE: Record<Animal, number> = { sheep: 1, horse: 6, camel: 8 };
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const irnd = (a: number, b: number) => Math.floor(rnd(a, b + 1));
 const pick = <T>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
@@ -103,8 +116,9 @@ const LOT_NAMES = ['Қамысты сай', 'Ақсу бойы', 'Тасқора
 function makeLots(year: number): Lot[] {
   const names = [...LOT_NAMES].sort(() => Math.random() - 0.5).slice(0, 3);
   return names.map((name, i) => {
-    const grass = Math.round(rnd(40, 160) * (1 + year * 0.15));
-    const spread = Math.round(grass * rnd(0.4, 0.7));
+    const far = i === 2;
+    const grass = Math.round(rnd(40, 160) * (far ? 1.5 : 1) * (1 + year * 0.2));
+    const spread = Math.round(grass * rnd(0.5, 0.8));
     const lo = Math.max(10, grass - Math.round(spread * Math.random()));
     return {
       id: `${year}-${i}`,
@@ -116,17 +130,21 @@ function makeLots(year: number): Lot[] {
       shelterKnown: false,
       wolves: Math.random() < 0.35,
       wolvesKnown: false,
-      zhut: pick([0.05, 0.1, 0.15, 0.25]),
+      zhut: far ? pick([0.05, 0.1, 0.15]) : pick([0.1, 0.15, 0.25, 0.35]),
+      zhutKnown: false,
+      far,
       scouted: [],
+      price: 2,
+      leader: null,
     };
   });
 }
 
 function makeBazaars(): Bazaar[] {
   return [
-    { id: 'otyrar', name: 'Отырар', far: false, sheepPrice: irnd(3, 5), horsePrice: irnd(18, 26) },
-    { id: 'turkestan', name: 'Туркестан', far: false, sheepPrice: irnd(3, 6), horsePrice: irnd(20, 28) },
-    { id: 'tashkent', name: 'Ташкент (дальний)', far: true, sheepPrice: irnd(5, 8), horsePrice: irnd(26, 36) },
+    { id: 'otyrar', name: 'Отырар', far: false, price: { sheep: irnd(3, 5), horse: irnd(18, 26), camel: irnd(28, 36) } },
+    { id: 'turkestan', name: 'Туркестан', far: false, price: { sheep: irnd(3, 6), horse: irnd(20, 28), camel: irnd(26, 34) } },
+    { id: 'tashkent', name: 'Ташкент (дальний)', far: true, price: { sheep: irnd(6, 9), horse: irnd(28, 38), camel: irnd(30, 40) } },
   ];
 }
 
@@ -151,17 +169,18 @@ export function newGame(): State {
       { name: 'аул Жарылқапа', wealth: 70 },
       { name: 'аул Тілеу', wealth: 40 },
     ],
-    auction: null,
+    auctionLog: [],
     qystau: null,
     bazaars: makeBazaars(),
     bazaar: null,
-    soldSheep: 0,
-    soldHorses: 0,
-    soldSilver: 0,
+    traded: { sheep: 0, horse: 0, camel: 0 },
+    tradeSilver: 0,
+    tradeValue: 0,
     ledger: [],
     log: [],
     winterOmen: 0,
     history: [],
+    ruined: false,
   };
 }
 
@@ -173,29 +192,32 @@ export function chooseStart(s: State, id: StartId): State {
 /** Весна: приплод, новые зимовки на торг. */
 function beginYear(s: State): State {
   const ledger: Line[] = [];
-  let sheep = s.sheep;
-  let horses = s.horses;
+  let { sheep, horses, camels } = s;
   if (s.year > 1) {
     const lambs = Math.round(sheep * 1.0 * Math.min(1.2, s.fat + 0.1));
     sheep += lambs;
-    ledger.push({ label: 'Весенний приплод', value: lambs });
-    const foals = Math.round(horses * 0.25);
+    ledger.push({ label: '🐑 Весенний приплод', value: lambs });
+    const foals = Math.round(horses * 0.2 + (horses >= 2 && Math.random() < 0.5 ? 1 : 0));
     horses += foals;
-    if (foals) ledger.push({ label: 'Жеребята', value: foals * 6 });
+    if (foals) ledger.push({ label: '🐎 Жеребята', value: foals * 6 });
+    const calves = camels >= 2 && Math.random() < 0.3 ? 1 : 0;
+    camels += calves;
+    if (calves) ledger.push({ label: '🐫 Верблюжонок', value: 8 });
   }
   return {
     ...s,
     sheep,
     horses,
+    camels,
     phase: 'auction',
     lots: makeLots(s.year),
+    auctionLog: [],
     qystau: null,
-    auction: { lot: 0, price: 2, leader: null, log: [] },
     bazaars: makeBazaars(),
     bazaar: null,
-    soldSheep: 0,
-    soldHorses: 0,
-    soldSilver: 0,
+    traded: { sheep: 0, horse: 0, camel: 0 },
+    tradeSilver: 0,
+    tradeValue: 0,
     hired: 0,
     fat: 1,
     ledger,
@@ -206,8 +228,8 @@ function beginYear(s: State): State {
 
 // ——— разведка ———
 export const SCOUTS = [
-  { id: 'boy', title: 'Подпасок', cost: 2, unit: 'овцы', text: 'Съездит и сузит вилку травы вдвое' },
-  { id: 'elder', title: 'Аксакал', cost: 4, unit: 'овцы', text: 'Скажет про волков и укрытие' },
+  { id: 'boy', title: 'Подпасок', cost: 2, unit: 'овцы', text: 'Сузит вилку травы вдвое' },
+  { id: 'elder', title: 'Аксакал', cost: 4, unit: 'овцы', text: 'Скажет про волков, укрытие и риск жұта' },
   { id: 'guide', title: 'Жолбасшы', cost: 10, unit: 'серебра', text: 'Узнает всё точно' },
 ] as const;
 
@@ -223,77 +245,100 @@ export function scout(s: State, lotIdx: number, kind: 'boy' | 'elder' | 'guide')
     l.grassLo = Math.max(l.grassLo, l.grass - half);
     l.grassHi = Math.min(l.grassHi, l.grass + half);
   } else if (kind === 'elder') {
-    l.wolvesKnown = true;
-    l.shelterKnown = true;
+    l.wolvesKnown = l.shelterKnown = l.zhutKnown = true;
   } else {
     l.grassLo = l.grassHi = l.grass;
-    l.wolvesKnown = l.shelterKnown = true;
+    l.wolvesKnown = l.shelterKnown = l.zhutKnown = true;
   }
   return {
     ...s,
     lots,
     sheep: kind === 'guide' ? s.sheep : s.sheep - sc.cost,
     silver: kind === 'guide' ? s.silver - sc.cost : s.silver,
-    ledger: [...s.ledger, { label: `Разведка: ${sc.title.toLowerCase()} (${l.name})`, value: kind === 'guide' ? -Math.ceil(sc.cost / 2) : -sc.cost }],
+    ledger: [...s.ledger, { label: `Разведка: ${sc.title.toLowerCase()} («${l.name}»)`, value: kind === 'guide' ? -Math.ceil(sc.cost / 2) : -sc.cost }],
   };
 }
 
 // ——— торг у бия ———
 const discount = (s: State) => (s.start === 'rod' ? 0.67 : 1);
+export const BID_STEP = 2;
 
-/** Сколько соперник готов дать за участок: его оценка травы с шумом, ограниченная богатством. */
-function rivalCap(_s: State, r: Rival, l: Lot): number {
-  const guess = l.grass * rnd(0.6, 1.3) + l.shelter * 10 - (l.wolves ? 8 : 0);
-  return Math.min(r.wealth * 0.25, guess * 0.22);
+export function canReach(s: Pick<State, 'camels'>, l: Lot): boolean {
+  return !l.far || s.camels > 0;
 }
 
-export function bid(s: State): State {
-  const a = s.auction!;
-  const step = 2;
-  const price = a.price + step;
+/** Сколько соперник готов дать за участок. Игроку видна как «насколько хочет». */
+export function rivalCap(s: State, ri: number, l: Lot): number {
+  const r = s.rivals[ri];
+  // каждый сосед примеряет участок по-своему
+  const seed = (l.name.length * 7 + ri * 13 + s.year * 5) % 10;
+  const taste = 0.7 + seed / 15;
+  const guess = (l.grass * 0.18 + l.shelter * 4 - (l.wolves ? 5 : 0)) * taste;
+  const cap = Math.min(r.wealth * 0.2, guess);
+  return Math.round(s.start === 'kedei' ? cap * 0.75 : cap);
+}
+
+export function rivalMood(s: State, l: Lot): { name: string; mood: string }[] {
+  return s.rivals.map((r, i) => {
+    const cap = rivalCap(s, i, l);
+    const mood = cap <= l.price ? 'уже не потянет' : cap > l.price + 10 ? 'очень хочет' : cap > l.price + 4 ? 'хочет' : 'колеблется';
+    return { name: r.name, mood };
+  });
+}
+
+/** Прикидка: сколько овец стоит тебе зимовка — сколько сбережёт против чужих сопок. Считается по видимой вилке. */
+export function worthToMe(s: State, l: Lot): number {
+  const mid = (l.grassLo + l.grassHi) / 2;
+  const fed = Math.min(s.sheep, mid);
+  const saved = s.sheep * 0.18 + fed * 0.12 + (l.shelterKnown ? l.shelter * 3 : 2) - (l.wolvesKnown && l.wolves ? s.sheep * 0.08 : 0);
+  return Math.max(2, Math.round((saved * 0.8) / discount(s)));
+}
+
+export function bid(s: State, lotIdx: number): State {
+  const lots = s.lots.map((l) => ({ ...l }));
+  const l = lots[lotIdx];
+  if (!canReach(s, l)) return s;
+  const price = l.price + BID_STEP;
   const cost = Math.ceil(price * discount(s));
   if (s.sheep < cost + 5) return s;
-  // соперники отвечают
-  const lot = s.lots[a.lot];
-  const answering = s.rivals.map((r, i) => ({ i, cap: rivalCap(s, r, lot) })).filter((x) => x.cap > price + step).sort((x, y) => y.cap - x.cap);
-  if (answering.length && Math.random() < 0.75) {
+  // свою ставку можно держать только на одной зимовке
+  for (const other of lots) if (other !== l && other.leader === 'me') other.leader = null;
+  const log = [...s.auctionLog];
+  const answering = s.rivals
+    .map((_, i) => ({ i, cap: rivalCap(s, i, l) }))
+    .filter((x) => x.cap >= price + BID_STEP)
+    .sort((a, b) => b.cap - a.cap);
+  if (answering.length) {
     const r = answering[0];
-    return { ...s, auction: { ...a, price: price + step, leader: r.i, log: [...a.log, `Ты: ${price} · ${s.rivals[r.i].name}: ${price + step}`] } };
+    l.price = price + BID_STEP;
+    l.leader = r.i;
+    log.push(`«${l.name}»: ты ${price} → ${s.rivals[r.i].name} ${price + BID_STEP}`);
+  } else {
+    l.price = price;
+    l.leader = 'me';
+    log.push(`«${l.name}»: ты ${price} — соседи молчат`);
   }
-  return { ...s, auction: { ...a, price, leader: 'me', log: [...a.log, `Ты: ${price} — соседи молчат`] } };
+  return { ...s, lots, auctionLog: log };
 }
 
-/** Закрыть торг по текущему участку: «бий стукнул посохом». */
-export function closeLot(s: State): State {
-  const a = s.auction!;
-  const lot = s.lots[a.lot];
+/** Бий завершает сход: зимовки достаются тем, кто ведёт. */
+export function closeAuction(s: State): State {
   let next = { ...s };
-  if (a.leader === 'me') {
-    const cost = Math.ceil(a.price * discount(s));
-    next = { ...next, sheep: next.sheep - cost, qystau: lot, ledger: [...next.ledger, { label: `Право на зимовку «${lot.name}» у бия`, value: -cost }] };
-    return { ...next, auction: null, phase: 'summer' };
+  const won = s.lots.find((l) => l.leader === 'me') ?? null;
+  if (won) {
+    const cost = Math.ceil(won.price * discount(s));
+    next = { ...next, sheep: next.sheep - cost, qystau: won, ledger: [...next.ledger, { label: `Право на зимовку «${won.name}» у бия`, value: -cost }] };
   }
-  if (typeof a.leader === 'number') {
-    const rivals = next.rivals.map((r, i) => (i === a.leader ? { ...r, wealth: r.wealth - a.price } : r));
-    next = { ...next, rivals };
-  }
-  const nextLot = a.lot + 1;
-  if (nextLot >= s.lots.length) return { ...next, auction: null, phase: 'summer' };
-  return { ...next, auction: { lot: nextLot, price: 2, leader: null, log: [] } };
-}
-
-/** Пас: если никто не перебил — участок уходит соседу за стартовую цену. */
-export function pass(s: State): State {
-  const a = s.auction!;
-  const lot = s.lots[a.lot];
-  if (a.leader === 'me') return closeLot(s);
-  const r = s.rivals.map((x, i) => ({ i, cap: rivalCap(s, x, lot) })).sort((x, y) => y.cap - x.cap)[0];
-  return closeLot({ ...s, auction: { ...a, leader: r.i, price: Math.max(a.price, Math.round(r.cap * 0.7)) } });
+  const rivals = next.rivals.map((r, i) => {
+    const paid = s.lots.filter((l) => l.leader === i).reduce((a, l) => a + l.price, 0);
+    return { ...r, wealth: Math.max(20, r.wealth - paid) };
+  });
+  return { ...next, rivals, phase: 'summer' };
 }
 
 // ——— лето ———
-export function handsNeeded(s: Pick<State, 'sheep' | 'horses'>): number {
-  return Math.ceil((s.sheep + s.horses * 3) / SHEEP_PER_HAND);
+export function handsNeeded(s: Pick<State, 'sheep' | 'horses' | 'camels'>): number {
+  return Math.ceil((s.sheep + s.horses * 3 + s.camels * 3) / SHEEP_PER_HAND);
 }
 export const HIRE_COST = 4;
 
@@ -308,14 +353,14 @@ export function endSummer(s: State): State {
   const need = handsNeeded(s);
   const have = s.hands + s.hired;
   const short = Math.max(0, need - have);
-  const lost = Math.round(short * SHEEP_PER_HAND * 0.5);
-  const wool = Math.round(s.sheep * 0.3);
+  const lost = Math.min(s.sheep, Math.round(short * SHEEP_PER_HAND * 0.5));
+  const wool = Math.round(s.sheep * 0.3) + (s.upgrades.includes('loom') ? Math.round(s.sheep * 0.3) : 0);
   const ledger = [...s.ledger];
   if (s.hired) ledger.push({ label: `Наёмные пастухи (${s.hired})`, value: -Math.ceil((s.hired * HIRE_COST) / 2) });
   if (lost) ledger.push({ label: `Не хватило пастухов (${short}) — скот разбрёлся`, value: -lost });
-  ledger.push({ label: 'Шерсть и курт (серебро)', value: Math.floor(wool / 2) });
+  ledger.push({ label: `Шерсть и курт: +${wool} серебра`, value: Math.floor(wool / 2) });
   const fat = short ? 0.7 : 1.05;
-  return { ...s, sheep: Math.max(0, s.sheep - lost), silver: s.silver + wool, ledger, fat, phase: 'autumn' };
+  return { ...s, sheep: s.sheep - lost, silver: s.silver + wool, ledger, fat, phase: 'autumn' };
 }
 
 // ——— осень ———
@@ -331,11 +376,11 @@ export function leave(s: State, idx: number): State {
   let sheep = s.sheep;
   let fat = s.fat + o.fat;
   if (Math.random() < o.risk) {
-    const lost = Math.round(sheep * 0.12);
+    const lost = Math.round(sheep * 0.15);
     sheep -= lost;
     fat -= 0.1;
     ledger.push({ label: 'Ранний снег на перегоне', value: -lost });
-  } else if (o.fat) ledger.push({ label: `Нагул (${o.weeks} нед.) — цены на базаре выше`, value: 0 });
+  } else if (o.fat) ledger.push({ label: `Нагул ${o.weeks} нед. — скот жирнее, на базаре дороже`, value: 0 });
   return { ...s, sheep, fat, ledger, phase: 'bazaar', bazaar: null };
 }
 
@@ -343,17 +388,26 @@ export function canSeePrices(s: State): boolean {
   return s.start === 'saudager' || s.upgrades.includes('scribe');
 }
 
-export function priceOf(s: State, b: Bazaar, kind: 'sheep' | 'horse'): number {
-  const base = kind === 'sheep' ? b.sheepPrice : b.horsePrice;
-  const sold = kind === 'sheep' ? s.soldSheep : s.soldHorses;
-  const drop = kind === 'sheep' ? Math.floor(sold / 6) : Math.floor(sold / 2) * 2;
-  const bonus = s.start === 'zhylqy' && kind === 'horse' ? 1.2 : 1;
-  return Math.max(1, Math.round((base * s.fat - drop) * bonus));
+/** Цена продажи: от жирности, падает от твоих продаж. */
+export function sellPrice(s: State, b: Bazaar, a: Animal): number {
+  const sold = Math.max(0, s.traded[a]);
+  const drop = a === 'sheep' ? Math.floor(sold / 6) : sold * 2;
+  let p = b.price[a] * (a === 'sheep' ? s.fat : 1) - drop;
+  if (s.start === 'zhylqy' && a === 'horse') p *= 1.33;
+  if (s.start === 'saudager') p *= 1.25;
+  return Math.max(1, Math.round(p));
+}
+
+/** Цена покупки: дороже продажи на треть, растёт от твоих покупок. */
+export function buyPrice(s: State, b: Bazaar, a: Animal): number {
+  const bought = Math.max(0, -s.traded[a]);
+  const rise = a === 'sheep' ? Math.floor(bought / 6) : bought * 2;
+  return Math.round(b.price[a] * 1.3 + rise);
 }
 
 export function goBazaar(s: State, id: string): State {
   const b = s.bazaars.find((x) => x.id === id)!;
-  if (b.far && !(s.camels > 0 || s.upgrades.includes('caravan'))) return s;
+  if (b.far && s.camels < 1) return s;
   let ledger = s.ledger;
   let sheep = s.sheep;
   if (b.far) {
@@ -364,65 +418,88 @@ export function goBazaar(s: State, id: string): State {
   return { ...s, bazaar: id, sheep, ledger };
 }
 
-export function sell(s: State, kind: 'sheep' | 'horse', n: number): State {
+const herdKey: Record<Animal, 'sheep' | 'horses' | 'camels'> = { sheep: 'sheep', horse: 'horses', camel: 'camels' };
+
+export function sell(s: State, a: Animal, n: number): State {
   const b = s.bazaars.find((x) => x.id === s.bazaar)!;
   let st = s;
-  let got = 0;
   for (let i = 0; i < n; i++) {
-    if (kind === 'sheep' ? st.sheep <= 5 : st.horses <= 0) break;
-    const p = priceOf(st, b, kind);
-    got += p;
-    st = kind === 'sheep' ? { ...st, sheep: st.sheep - 1, soldSheep: st.soldSheep + 1, silver: st.silver + p, soldSilver: st.soldSilver + p } : { ...st, horses: st.horses - 1, soldHorses: st.soldHorses + 1, silver: st.silver + p, soldSilver: st.soldSilver + p };
+    if (st[herdKey[a]] <= (a === 'sheep' ? 5 : 0)) break;
+    const p = sellPrice(st, b, a);
+    st = { ...st, [herdKey[a]]: st[herdKey[a]] - 1, silver: st.silver + p, traded: { ...st.traded, [a]: st.traded[a] + 1 }, tradeSilver: st.tradeSilver + p, tradeValue: st.tradeValue + VALUE[a] };
   }
   return st;
 }
 
-export const HAY_PRICE = 1;
-export function buyHay(s: State, n: number): State {
-  const cost = n * HAY_PRICE;
+export function buy(s: State, a: Animal, n: number): State {
+  const b = s.bazaars.find((x) => x.id === s.bazaar)!;
+  let st = s;
+  for (let i = 0; i < n; i++) {
+    const p = buyPrice(st, b, a);
+    if (st.silver < p) break;
+    st = { ...st, [herdKey[a]]: st[herdKey[a]] + 1, silver: st.silver - p, traded: { ...st.traded, [a]: st.traded[a] - 1 }, tradeSilver: st.tradeSilver - p, tradeValue: st.tradeValue - VALUE[a] };
+  }
+  return st;
+}
+
+export const HAY_PACK = { hay: 25, cost: 5 };
+export function buyHay(s: State, packs: number): State {
+  const cost = packs * HAY_PACK.cost;
   if (s.silver < cost) return s;
-  return { ...s, hay: s.hay + n * 5, silver: s.silver - cost };
+  return { ...s, hay: s.hay + packs * HAY_PACK.hay, silver: s.silver - cost };
 }
 
 export function endBazaar(s: State): State {
   const ledger = [...s.ledger];
-  const soldValue = s.soldSheep + s.soldHorses * 6;
-  if (soldValue) {
-    const gain = Math.floor(s.soldSilver / 2) - soldValue;
-    ledger.push({ label: gain >= 0 ? `Продал удачно (${s.soldSheep} овец, ${s.soldHorses} коней за ${s.soldSilver} серебра)` : `Продал дёшево (${s.soldSheep} овец, ${s.soldHorses} коней за ${s.soldSilver} серебра)`, value: gain });
+  if (s.tradeValue > 0) {
+    const gain = Math.floor(s.tradeSilver / 2) - s.tradeValue;
+    ledger.push({ label: gain >= 0 ? `Продал удачно: ${s.tradeSilver} серебра` : `Продал дёшево: ${s.tradeSilver} серебра`, value: gain });
+  } else if (s.tradeValue < 0) {
+    ledger.push({ label: `Купил скот за ${-s.tradeSilver} серебра`, value: Math.floor(s.tradeSilver / 2) - s.tradeValue });
   }
   const q = s.qystau;
-  const zhut = q ? q.zhut : 0.3;
-  return { ...s, ledger, phase: 'winter', winterOmen: zhut };
+  return { ...s, ledger, phase: 'winter', winterOmen: q ? q.zhut : 0.35 };
 }
 
 // ——— зима ———
+/** Сколько овец прикрывают кони (пробивают наст). */
+export function horseCover(s: Pick<State, 'horses' | 'start'>): number {
+  return s.horses * (s.start === 'zhylqy' ? 16 : 8);
+}
+
+/** Сколько овец погибнет в обычную зиму и в жұт — честный расчёт, его видит игрок. */
+export function winterForecast(s: State): { normal: number; zhut: number } {
+  const q = s.qystau;
+  const cap = q ? q.grass : 30;
+  const shelter = q ? q.shelter : 0;
+  const need = Math.ceil(s.sheep * 0.5);
+  const cover = need ? Math.min(1, (cap + s.hay) / (need * 2)) : 1;
+  const qora = s.upgrades.includes('qora') ? 0.6 : 1;
+  const protectedSheep = Math.min(s.sheep, horseCover(s));
+  const calc = (base: number) => {
+    const rate = base * (1 - 0.6 * cover) * (1 - 0.15 * shelter) * qora;
+    return Math.round(protectedSheep * rate * 0.35 + (s.sheep - protectedSheep) * rate);
+  };
+  return { normal: calc(q ? 0.08 : 0.25), zhut: calc(0.85) };
+}
+
 export function winter(s: State, work: boolean): State {
   const q = s.qystau;
   const ledger = [...s.ledger];
-  let sheep = s.sheep;
-  let horses = s.horses;
-  let silver = s.silver;
-  const cap = q ? q.grass : 30;
-  const shelter = q ? q.shelter : 0;
-  const need = Math.ceil(sheep * 0.5);
-  const fodder = cap + s.hay;
-  const cover = need ? Math.min(1, fodder / (need * 2)) : 1;
+  let { sheep, horses, silver } = s;
   const isZhut = Math.random() < s.winterOmen;
-  // без своей зимовки — чужие продуваемые сопки: зима втрое злее
-  let rate = (isZhut ? 0.5 : q ? 0.06 : 0.22) * (1 - 0.6 * cover) * (1 - 0.15 * shelter);
-  if (s.upgrades.includes('qora')) rate *= 0.6;
-  if (isZhut && s.start === 'zhylqy') rate *= 0.5;
-  const lost = Math.round(sheep * rate);
+  const f = winterForecast(s);
+  const lost = Math.min(sheep, Math.round((isZhut ? f.zhut : f.normal) * rnd(0.85, 1.15)));
   sheep -= lost;
   ledger.push({ label: isZhut ? `ЖҰТ на зимовке${q ? ` «${q.name}»` : ' (чужие сопки)'}` : `Зима${q ? ` на «${q.name}»` : ' на чужих сопках'}`, value: -lost });
+  if (horseCover(s) > 0) ledger.push({ label: `🐎 Кони пробивали наст для ${Math.min(s.sheep, horseCover(s))} овец`, value: 0 });
   if (q?.wolves) {
-    const w = Math.round(sheep * (s.upgrades.includes('dogs') ? 0.03 : 0.1));
+    const w = Math.round(sheep * (s.upgrades.includes('dogs') ? 0.02 : 0.12));
     sheep -= w;
     ledger.push({ label: 'Волки у зимовки', value: -w });
   }
   if (isZhut) {
-    const hl = Math.round(horses * 0.15);
+    const hl = Math.round(horses * 0.1);
     horses -= hl;
     if (hl) ledger.push({ label: 'Пали кони', value: -hl * 6 });
   }
@@ -431,17 +508,33 @@ export function winter(s: State, work: boolean): State {
     silver += pay;
     ledger.push({ label: 'Заработки в городе зимой', value: Math.floor(pay / 2) });
   }
-  return { ...s, sheep: Math.max(0, sheep), horses, silver, hay: 0, ledger, phase: 'report', fat: 1 - rate };
+  // без маток и без серебра на новых — не подняться
+  const ruined = value({ ...s, sheep, horses, silver }) < 15 || (sheep < 6 && silver < 20);
+  return { ...s, sheep: Math.max(0, sheep), horses, silver, hay: 0, ledger, phase: 'report', fat: 1 - lost / Math.max(1, s.sheep), ruined };
 }
 
 // ——— ярмарка ———
-export const FAIR = [
+export interface Upgrade {
+  id: string;
+  title: string;
+  text: string;
+  cost: number;
+  /** у какого старта это уже есть — такому не предлагать */
+  ownedBy?: StartId;
+}
+
+export const FAIR: Upgrade[] = [
   { id: 'qora', title: 'Қора — тёплые кошары', text: 'Зимой гибнет на 40 % меньше', cost: 30 },
   { id: 'dogs', title: 'Төбеттер', text: 'Волки у зимовки почти не страшны', cost: 15 },
-  { id: 'scribe', title: 'Грамотный писарь', text: 'Видишь цены всех базаров заранее', cost: 20 },
-  { id: 'caravan', title: 'Караван', text: 'Можно гнать скот в дальний Ташкент', cost: 25 },
+  { id: 'scribe', title: 'Грамотный писарь', text: 'Видишь цены всех базаров заранее', cost: 20, ownedBy: 'saudager' },
   { id: 'hands', title: 'Подросли сыновья', text: '+1 свой пастух навсегда', cost: 20 },
+  { id: 'loom', title: 'Ткацкий станок', text: 'Шерсти и курта вдвое больше каждое лето', cost: 25 },
+  { id: 'elder', title: 'Аксакал при ауле', text: 'Каждую весну бесплатно говорит про волков, укрытие и жұт на всех зимовках', cost: 25 },
 ];
+
+export function fairOffers(s: State): Upgrade[] {
+  return FAIR.filter((u) => u.ownedBy !== s.start && (u.id === 'hands' || !s.upgrades.includes(u.id)));
+}
 
 export function buyFair(s: State, id: string): State {
   const u = FAIR.find((x) => x.id === id)!;
@@ -456,19 +549,35 @@ export function toi(s: State, sheepSpent: number): State {
 }
 
 export function toFair(s: State): State {
-  return { ...s, phase: 'fair', history: [...s.history, { year: s.year, value: value(s), bedel: s.bedel }] };
+  const h = [...s.history, { year: s.year, value: value(s), bedel: s.bedel }];
+  if (s.ruined) return { ...s, history: h, phase: 'end' };
+  return { ...s, phase: 'fair', history: h };
 }
 
 export function nextYear(s: State): State {
-  if (s.year >= YEARS || value(s) < 8) return { ...s, phase: 'end' };
-  const rivals = s.rivals.map((r) => ({ ...r, wealth: Math.round(r.wealth * rnd(1.05, 1.25)) }));
-  return beginYear({ ...s, year: s.year + 1, rivals });
+  if (s.year >= YEARS) return { ...s, phase: 'end' };
+  const rivals = s.rivals.map((r) => ({ ...r, wealth: Math.round(r.wealth * rnd(1.1, 1.3)) }));
+  let next = beginYear({ ...s, year: s.year + 1, rivals });
+  if (next.upgrades.includes('elder')) next = { ...next, lots: next.lots.map((l) => ({ ...l, wolvesKnown: true, shelterKnown: true, zhutKnown: true })) };
+  return next;
 }
 
 export function finalTitle(s: State): string {
+  if (s.ruined) return 'Степь забрала всё';
   const v = value(s);
-  if (v >= 600 && s.bedel >= 100) return 'Бай — тебя чтут по всей степи';
-  if (v >= 300 && s.bedel >= 50) return 'Ауқатты — крепкий, уважаемый хозяин';
+  if (v >= 500 && s.bedel >= 80) return 'Бай — тебя чтут по всей степи';
+  if (v >= 250 && s.bedel >= 40) return 'Ауқатты — крепкий, уважаемый хозяин';
   if (v >= 100) return 'Шаруа — своё хозяйство на ногах';
   return 'Кедей — степь оказалась сильнее';
 }
+
+/** Подсказки первого года: что происходит и что решить. */
+export const HINTS: Partial<Record<Phase, string>> = {
+  auction: 'Бий раздаёт право зимовать на трёх местах. Своя зимовка — главное спасение зимой. Ставь овцами на ту, что выгодна: прикидка подскажет, сколько она тебе стоит. Дальняя — только с верблюдом.',
+  summer: 'Летом решают руки: один пастух ведёт 50 овец (конь и верблюд — как 3 овцы). Не хватит рук — скот разбредётся, а нагул пропадёт.',
+  autumn: 'Чем дольше на жайлау, тем жирнее скот и дороже на базаре. Но поздно — значит рискнуть ранним снегом.',
+  bazaar: 'Продавай излишки — серебро не мёрзнет. Покупай то, чего не хватает: коней от холода, верблюда для дальних мест, сено.',
+  winter: 'Риск жұта известен заранее. Кони прикрывают овец, сено и трава зимовки кормят.',
+  report: 'Это разбор года: откуда пришла прибыль и где ты потерял. Смотри, какие решения сработали.',
+  fair: 'Улучшения навсегда меняют хозяйство. Той тратит овец, но без уважения баем не стать.',
+};

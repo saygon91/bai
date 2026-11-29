@@ -39,3 +39,15 @@ h2 { font-size: 28px; color: #a3271f; }
 .p2-choice span, .p2-choice small { color: #5b4a35; }
 .row button.go { background: #a3271f; color: #fff; border: 0; }
 .row button.ghost { background: transparent; border: 1px solid #a3271f; }
+.p2-hint { margin: 0; padding: 10px 14px; background: #fff6d8; border-left: 4px solid #e0a63e; border-radius: 8px; }
+.p2-rules { background: #fbf6ec; border: 1px dashed #b9a37a; border-radius: 12px; padding: 12px 14px; line-height: 1.45; }
+.p2-lot.mine { border-color: #4f7a3a; box-shadow: 0 0 0 3px rgba(79, 122, 58, 0.3); }
+.p2-bidbox { border-top: 1px solid #eadcbf; padding-top: 8px; display: grid; gap: 4px; }
+.p2-bidbox p { margin: 0; }
+.moods { margin: 0; padding-left: 18px; font-size: 14px; color: #5b4a35; }
+.go.small { padding: 10px 12px; font-size: 15px; }
+.far { font-family: 'Onest'; font-size: 13px; color: #8a6a2e; }
+.p2-herd, .p2-trade { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.p2-herd > div, .p2-tradecard { background: #fbf6ec; border: 1px solid #d8c7a4; border-radius: 12px; padding: 10px 12px; display: grid; gap: 4px; }
+.p2-herd small, .p2-tradecard small { color: #6b5b45; }
+.p2-tradecard p { margin: 0; }
