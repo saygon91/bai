@@ -79,3 +79,25 @@ h3 { font-size: 20px; color: #a3271f; }
 .p3-chart { width: 100%; max-width: 420px; height: 140px; background: #fbf6ec; border-radius: 12px; }
 @media (max-width: 600px) { h1 { font-size: 42px; } .p3-bar { width: 80px; } .p3-top { font-size: 13px; } }
 .p3-restart { background: transparent; border: 1px solid #6b5b45; color: #f4ead8; border-radius: 8px; padding: 2px 8px; margin-left: 6px; }
+.p3-bar2 { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; position: sticky; top: 44px; z-index: 4; background: #efe4cc; padding: 6px 0; }
+.p3-bar2 .p3-go { justify-self: auto; }
+.p3-last { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 14px; color: #5b4a35; }
+.p3-last b { color: #2a2218; }
+.p3-last .plus { color: #4f7a3a; }
+.p3-last .minus { color: #a3271f; }
+.p3-card .p3-last { padding-bottom: 8px; border-bottom: 1px solid #eadcbf; }
+.p3-groups { display: grid; gap: 10px; }
+.p3-group { background: #fbf6ec; border: 2px solid #d8c7a4; border-radius: 14px; padding: 10px 12px; display: grid; gap: 8px; scroll-margin-top: 110px; transition: border-color .3s; }
+.p3-group.sel { border-color: #a3271f; }
+.p3-group h3 { font-size: 18px; }
+.p3-group h3 small { font-family: 'Onest', system-ui, sans-serif; font-size: 13px; color: #8a7a66; margin-left: 6px; }
+.p3-bazaar small { font-size: 12px; }
+.p3-left, .p3-right { display: grid; gap: 10px; align-content: start; min-width: 0; }
+@media (min-width: 1100px) {
+  .p3-main.acting { max-width: 1440px; grid-template-columns: minmax(0, 1.5fr) minmax(360px, 1fr); align-items: start; }
+  .p3-main.acting .p3-left { position: sticky; top: 56px; }
+  .p3-main.acting .p3-acts { grid-template-columns: 1fr 1fr; }
+  .p3-main.acting .p3-bar2 { top: 44px; }
+}
+.p3-endbtns { display: flex; flex-wrap: wrap; gap: 10px; }
+.p3-ghost { background: #fbf6ec; border: 2px solid #b9a37a; border-radius: 12px; padding: 10px 16px; font-weight: 600; }

@@ -104,6 +104,8 @@ export interface State {
   report: Line[];
   history: number[];
   recent: string[];
+  /** журнал ходов — чтобы разобрать партию */
+  journal?: string[];
 }
 
 // ---------- случайность ----------
@@ -202,7 +204,12 @@ export function lambsExpected(s: State, lambing = s.done.includes('lambing')): n
   const rate = 0.75 + 0.2 * s.breed + (lambing ? 0.35 : 0) - (s.mods.ice ?? 0);
   return Math.max(0, round(s.sheep * rate * (0.6 + 0.6 * s.fat)));
 }
-const hayYield = (s: State) => round((season(s) === 1 ? 40 : 18) * s.grass);
+const hayYield = (s: State) => round((season(s) === 1 ? 30 : 14) * s.grass);
+/** сколько ягнят в год добавит следующий баран */
+export function ramGain(s: State): number {
+  if (s.breed >= 2) return 0;
+  return lambsExpected({ ...s, breed: s.breed + 1 }, true) - lambsExpected(s, true);
+}
 export const shearSilver = (s: State) => round(s.sheep * 0.3);
 const kinHelp = (s: State) => 3 + Math.floor(s.bedel / 5);
 
@@ -339,7 +346,7 @@ export function sheepPrice(s: State): number {
   return [5, 4, 4, 3][se] + (s.mods.boom ?? 0);
 }
 export const horsePrice = (s: State) => (s.start === 'zhylqy' ? 22 : 18);
-export const hayPrice = (s: State) => [8, 4, 6, 12][season(s)] + (s.mods.hayUp ?? 0);
+export const hayPrice = (s: State) => [10, 6, 8, 16][season(s)] + (s.mods.hayUp ?? 0);
 export const bazaarOpen = (s: State) => s.done.includes('bazaar') && s.phase === 'act';
 
 export type Trade = 'sellSheep' | 'buySheep' | 'sellHorse' | 'buyHorse' | 'buyHay' | 'buyDog' | 'buyRam';
@@ -373,12 +380,12 @@ export function trade(s0: State, t: Trade, n = 1): State {
 export interface WinterForecast { need: number; pasture: number; hay: number; hungry: number; die: number; dieZhut: number }
 function winterCalc(s: State, zhut: boolean) {
   const f = flock(s);
-  const pastureShare = zhut ? 0.15 : clamp(0.6 * s.grass, 0.4, 0.7);
+  const pastureShare = zhut ? 0.05 : clamp(0.35 * s.grass, 0.2, 0.45);
   const pasture = round(f * pastureShare);
   const hungry = Math.max(0, f - pasture - s.hay);
   const fed = f - hungry;
   const q = 1 - 0.3 * s.qora;
-  const die = round((hungry * (zhut ? 0.55 : 0.35) + fed * (zhut ? 0.08 : 0.03) * (1.4 - s.fat)) * q);
+  const die = round((hungry * (zhut ? 0.6 : 0.45) + fed * (zhut ? 0.08 : 0.03) * (1.4 - s.fat)) * q);
   return { pasture, hungry, die, fed, hayUsed: Math.min(s.hay, Math.max(0, f - pasture)) };
 }
 export function winterForecast(s: State): WinterForecast {
@@ -403,9 +410,13 @@ function lose(s: State, n: number): number {
   return n;
 }
 
+const tag = (s: State) => `Г${year(s)} ${SEASONS[season(s)]}`;
+function note(s: State, line: string) { (s.journal ??= []).push(line); }
+
 export function endSeason(s0: State): State {
   const s = structuredClone(s0);
   const se = season(s);
+  const before = `🐑${s.sheep} 🐎${s.horses} 🪙${s.silver} 🌾${s.hay} рук ${hands(s)}`;
   const rep: Line[] = [];
   const add = (icon: string, text: string, n?: number) => rep.push({ icon, text, n });
   const f = flock(s);
@@ -463,6 +474,7 @@ export function endSeason(s0: State): State {
   }
   s.wolves = clamp(s.wolves + (chance(s, 0.35) ? 1 : 0) - (chance(s, 0.3) ? 1 : 0), 0, 3);
   s.report = rep;
+  note(s, `${tag(s)} | после дел ${before} | дела: ${s.done.map((id) => ACTS.find((a) => a.id === id)!.name).join(', ') || '—'} | итог: ${rep.map((l) => `${l.icon}${l.text} ${l.n ?? ''}`.trim()).join('; ') || '—'} → ${value(s)}`);
   s.phase = 'report';
   return s;
 }
@@ -478,7 +490,7 @@ export function nextSeason(s0: State): State {
   s.used = 0;
   s.done = [];
   s.mods = {};
-  s.report = [];
+  // итог прошлого сезона остаётся на экране до следующего
   if (season(s) === 0) rollYear(s);
   // саун-овец забирают летом, после окота
   if (season(s) === 1 && s.saun && s.flags.saunTurn !== undefined && s.turn - s.flags.saunTurn >= 3) {
@@ -741,10 +753,10 @@ export const EVENTS: Ev[] = [
   },
   {
     id: 'caravan', icon: '🐫', title: 'Караван из Бухары',
-    text: () => 'Купцы встали у колодца.',
+    text: () => 'Купцы встали у колодца. Есть породистый баран: от него каждую весну ягнят на 20% больше.',
     when: (s) => season(s) === 1 || season(s) === 2,
     choices: [
-      { label: 'Баран-производитель (−25🪙)', why: (s) => (s.breed >= 2 ? 'уже есть' : s.silver < 25 ? 'нужно 25🪙' : null), apply: (s) => { s.silver -= 25; s.breed++; return 'Порода лучше: ягнят больше.'; } },
+      { label: 'Породистый баран (−25🪙)', why: (s) => (s.breed >= 2 ? 'уже есть' : s.silver < 25 ? 'нужно 25🪙' : null), apply: (s) => { s.silver -= 25; s.breed++; return 'Каждую весну ягнят на 20% больше.'; } },
       { label: 'Продать шерсть', why: need(10, '🐑', (s) => s.sheep), apply: (s) => { const n = round(s.sheep * 0.35); s.silver += n; return `+${n}🪙`; } },
       { label: 'Мимо', apply: () => 'Караван ушёл.' },
     ],
@@ -862,6 +874,7 @@ export function choose(s0: State, i: number): State {
   const c = e.choices[i];
   if (c.why?.(s)) return s0;
   s.eventResult = c.apply(s);
+  note(s, `${tag(s)} | ${e.title}: «${c.label}» → ${s.eventResult}`);
   s.flags['ev_' + e.id] = s.turn;
   s.recent = [e.id, ...s.recent].slice(0, 4);
   s.bedel = Math.max(0, s.bedel);
@@ -870,8 +883,7 @@ export function choose(s0: State, i: number): State {
 
 export function toAct(s0: State): State {
   const s = structuredClone(s0);
-  s.event = null;
-  s.eventResult = null;
+  // событие и его итог остаются, чтобы показать их строкой над делами
   s.phase = 'act';
   return s;
 }
