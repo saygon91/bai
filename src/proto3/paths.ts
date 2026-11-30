@@ -11,8 +11,8 @@ export const PAY = {
   kumysPerHorse: 2, // Табун 3: 🪙 за коня летом
   lavka: 10, // Торговля 3: 🪙 за сезон
   kinBonus: 5, // Род 1: +🐑 к помощи рода
-  biSilver: 6, biSheep: 6, // Род 2: осенний суд
-  elderSheep: 15, // Род 3: весной от соседей
+  biSilver: 6, biSheep: 5, // Род 2: осенний суд
+  elderSheep: 12, // Род 3: весной от соседей
 };
 export const PATH_IDS: PathId[] = ['otara', 'tabun', 'sauda', 'ru'];
 
@@ -20,6 +20,8 @@ export interface Level {
   name: string;
   cost: { silver?: number; sheep?: number; horses?: number };
   needBedel?: number;
+  /** то же скотом — для того, у кого скот есть, а серебра нет */
+  alt?: { sheep?: number; horses?: number };
   /** что даёт уровень */
   text: string;
 }
@@ -28,33 +30,33 @@ export const PATHS: Record<PathId, { name: string; obj: Obj; levels: [Level, Lev
   otara: {
     name: 'Отара', obj: 'herd',
     levels: [
-      { name: 'Баран-производитель', cost: { silver: 30 }, text: 'ягнят больше на пятую часть' },
-      { name: 'Тонкорунная порода', cost: { silver: 40 }, text: 'стрижка втрое дороже' },
-      { name: 'Кошма', cost: { silver: 30 }, text: 'зимой +1🪙 за каждую овцу, но одна рука зимой валяет войлок' },
+      { name: 'Баран-производитель', cost: { silver: 30 }, alt: { sheep: 7 }, text: 'ягнят больше на пятую часть' },
+      { name: 'Тонкорунная порода', cost: { silver: 40 }, alt: { sheep: 9 }, text: 'стрижка втрое дороже' },
+      { name: 'Кошма', cost: { silver: 30 }, alt: { sheep: 7 }, text: 'зимой +1🪙 за каждую овцу, но одна рука зимой валяет войлок' },
     ],
   },
   tabun: {
     name: 'Табун', obj: 'horses',
     levels: [
-      { name: 'Наставник-табунщик', cost: { silver: 20 }, text: 'жеребят вдвое больше' },
-      { name: 'Скакун', cost: { horses: 1, silver: 20 }, text: 'с ним можно выиграть большую байгу' },
-      { name: 'Кумыс', cost: { silver: 30 }, text: 'каждое лето +2🪙 за коня и +2🤝' },
+      { name: 'Наставник-табунщик', cost: { silver: 20 }, alt: { horses: 1 }, text: 'жеребят вдвое больше' },
+      { name: 'Скакун', cost: { horses: 1, silver: 20 }, alt: { horses: 3 }, text: 'с ним можно выиграть большую байгу' },
+      { name: 'Кумыс', cost: { silver: 30 }, alt: { horses: 2 }, text: 'каждое лето +2🪙 за коня и +2🤝' },
     ],
   },
   sauda: {
     name: 'Торговля', obj: 'bazaar',
     levels: [
-      { name: 'Знакомство с Әлімом', cost: { silver: 15 }, text: 'овец продаёшь на 1🪙 дороже' },
-      { name: 'Охрана каравана', cost: { silver: 20 }, text: 'караван реже пропадает' },
-      { name: 'Лавка на базаре', cost: { silver: 50 }, text: 'каждый сезон +10🪙' },
+      { name: 'Знакомство с Әлімом', cost: { silver: 15 }, alt: { sheep: 4 }, text: 'овец продаёшь на 1🪙 дороже' },
+      { name: 'Охрана каравана', cost: { silver: 20 }, alt: { sheep: 5 }, text: 'караван реже пропадает' },
+      { name: 'Лавка на базаре', cost: { silver: 50 }, alt: { sheep: 12 }, text: 'каждый сезон +10🪙' },
     ],
   },
   ru: {
     name: 'Род', obj: 'family',
     levels: [
-      { name: 'Аксакалы слушают', cost: { silver: 10 }, text: 'помощь рода на 5🐑 больше и уже с 10🤝' },
-      { name: 'Бий', cost: { silver: 25 }, needBedel: 15, text: 'осенью судишь: +6🐑 +6🪙 +2🤝; свои споры решаешь даром' },
-      { name: 'Старшина', cost: { silver: 40 }, text: 'каждую весну соседи дают +15🐑 и +3🤝' },
+      { name: 'Аксакалы слушают', cost: { silver: 10 }, alt: { sheep: 3 }, text: 'помощь рода на 5🐑 больше и уже с 10🤝' },
+      { name: 'Бий', cost: { silver: 25 }, alt: { sheep: 7 }, needBedel: 15, text: 'осенью судишь: +5🐑 +6🪙 +2🤝; свои споры решаешь даром' },
+      { name: 'Старшина', cost: { silver: 40 }, alt: { sheep: 12 }, text: 'каждую весну соседи дают +12🐑 и +3🤝' },
     ],
   },
 };
@@ -66,14 +68,26 @@ export function costText(c: Level['cost']): string {
   return [c.silver && `${c.silver}🪙`, c.sheep && `${c.sheep}🐑`, c.horses && `${c.horses}🐎`].filter(Boolean).join(' + ');
 }
 
-export function upgradeWhy(s: State, p: PathId): string | null {
+function costWhy(s: State, c: Level['cost']): string | null {
+  if ((c.silver ?? 0) > s.silver) return `нужно ${c.silver}🪙`;
+  if ((c.sheep ?? 0) > s.sheep) return `нужно ${c.sheep}🐑`;
+  if ((c.horses ?? 0) > s.horses) return `нужно ${c.horses}🐎`;
+  return null;
+}
+
+/** почему нельзя поднять путь; withStock — платить скотом */
+export function upgradeWhy(s: State, p: PathId, withStock = false): string | null {
   const l = nextLevel(s, p);
   if (!l) return 'путь пройден';
+  if (withStock && !l.alt) return 'только за серебро';
   if (l.needBedel && s.bedel < l.needBedel) return `нужно ${l.needBedel}🤝`;
-  if ((l.cost.silver ?? 0) > s.silver) return `нужно ${l.cost.silver}🪙`;
-  if ((l.cost.sheep ?? 0) > s.sheep) return `нужно ${l.cost.sheep}🐑`;
-  if ((l.cost.horses ?? 0) > s.horses) return `нужно ${l.cost.horses}🐎`;
-  return null;
+  return costWhy(s, withStock ? l.alt! : l.cost);
+}
+
+function pay(s: State, c: Level['cost']) {
+  s.silver -= c.silver ?? 0;
+  s.sheep -= c.sheep ?? 0;
+  s.horses -= c.horses ?? 0;
 }
 
 /** уровень в богатство: столько, сколько за него отдано */
@@ -89,29 +103,33 @@ export function pathsWorth(s: State): number {
   return w;
 }
 
-export const PATH_ACTS: Act[] = (Object.keys(PATHS) as PathId[]).map((p) => ({
-  id: `up_${p}`,
-  obj: PATHS[p].obj,
-  name: (s: State) => {
-    const l = nextLevel(s, p);
-    return l ? `${PATHS[p].name}: ${l.name}` : `${PATHS[p].name}: путь пройден`;
-  },
-  seasons: [0, 1, 2],
-  dela: 1,
-  why: (s: State) => upgradeWhy(s, p),
-  hint: (s: State) => {
-    const l = nextLevel(s, p);
-    return l ? `−${costText(l.cost)} · ${l.text}` : '';
-  },
-  apply: (s: State) => {
-    const l = nextLevel(s, p)!;
-    s.silver -= l.cost.silver ?? 0;
-    s.sheep -= l.cost.sheep ?? 0;
-    s.horses -= l.cost.horses ?? 0;
-    s.paths[p] = pathLevel(s, p) + 1;
-    forkOnUpgrade(s, p, s.paths[p]);
-  },
-}));
+function upAct(p: PathId, withStock: boolean): Act {
+  return {
+    id: `${withStock ? 'upx' : 'up'}_${p}`,
+    obj: PATHS[p].obj,
+    name: (s: State) => {
+      const l = nextLevel(s, p);
+      return l ? `${PATHS[p].name}: ${l.name}${withStock ? ' (скотом)' : ''}` : `${PATHS[p].name}: путь пройден`;
+    },
+    seasons: [0, 1, 2],
+    dela: 1,
+    why: (s: State) => upgradeWhy(s, p, withStock),
+    hint: (s: State) => {
+      const l = nextLevel(s, p);
+      if (!l) return '';
+      return `−${costText(withStock && l.alt ? l.alt : l.cost)} · ${l.text}`;
+    },
+    apply: (s: State) => {
+      const l = nextLevel(s, p)!;
+      pay(s, withStock ? l.alt! : l.cost);
+      s.paths[p] = pathLevel(s, p) + 1;
+      forkOnUpgrade(s, p, s.paths[p]);
+    },
+  };
+}
+
+/** подъём пути: за серебро и скотом */
+export const PATH_ACTS: Act[] = (Object.keys(PATHS) as PathId[]).flatMap((p) => [upAct(p, false), upAct(p, true)]);
 
 /** кошма (Отара 3): зимой одна рука занята */
 export const winterBusy = (s: State) => (pathLevel(s, 'otara') >= 3 ? 1 : 0);
@@ -208,7 +226,9 @@ export const BET_ACTS: Act[] = [
   {
     id: 'bet_baiga', obj: 'horses', name: 'Записать коня на большую байгу', seasons: [0], dela: 0,
     why: (s) => (pathLevel(s, 'tabun') < 1 ? 'нужен Табун 1' : tooLate(s, 'baiga') ?? (s.silver < BAIGA.silver ? `нужно ${BAIGA.silver}🪙` : null)),
-    hint: (s) => `−${BAIGA.silver}🪙 → осенью +${BAIGA.horses}🐎 +${BAIGA.win}🪙 +${BAIGA.bedel}🤝 · шанс ${Math.round(betChance(s, { id: 'baiga', due: 0, stake: {}, bonus: 0 }) * 100)}%`,
+    hint: (s) =>
+      `−${BAIGA.silver}🪙 → осенью +${BAIGA.horses}🐎 +${BAIGA.win}🪙 +${BAIGA.bedel}🤝 · шанс ${Math.round(betChance(s, { id: 'baiga', due: 0, stake: {}, bonus: 0 }) * 100)}%` +
+      (pathLevel(s, 'tabun') < 2 ? ' · со скакуном 50%' : ''),
     apply: (s) => { s.silver -= BAIGA.silver; s.bets.push({ id: 'baiga', due: s.turn + BET_TURNS.baiga, stake: { silver: BAIGA.silver }, bonus: 0 }); },
   },
   {

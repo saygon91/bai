@@ -623,6 +623,9 @@ const f = (s: State, k: string) => s.flags[k] !== undefined;
 
 /** слава тоя: жирный стол, большая юрта, много друзей */
 export const toiBase = (s: State) => round(8 * s.fat) + s.yurt * 2 + Math.floor(s.bedel / 6);
+/** большой той даёт не больше 20 славы, скромный — не больше 10 */
+export const TOI_CAP = 20;
+export const toiSlava = (s: State, big: boolean) => (big ? Math.min(TOI_CAP, toiBase(s) * 2) : Math.min(TOI_CAP / 2, toiBase(s)));
 export const TOI_BIG = { sheep: 8, horses: 1 };
 export const TOI_SMALL = { sheep: 3 };
 
@@ -630,17 +633,17 @@ export const EVENTS: Ev[] = [
   {
     id: 'bigToi', icon: '🎉', title: 'Итоговый той', urgent: true, once: true,
     text: (s) =>
-      `Осень третьего года. Степь ждёт твоего тоя. Гости оценят стол (жир ${round(s.fat * 100)}%), юрту и сколько у тебя друзей (🤝${s.bedel}). Скромный той даст славы ${toiBase(s)}, большой — ${toiBase(s) * 2}. Слава входит в богатство.`,
+      `Осень третьего года. Степь ждёт твоего тоя. Гости оценят стол (жир ${round(s.fat * 100)}%), юрту и сколько у тебя друзей (🤝${s.bedel}). Скромный той даст славы ${toiSlava(s, false)}, большой — ${toiSlava(s, true)}. Слава входит в богатство.`,
     when: (s) => year(s) === YEARS && season(s) === 2,
     choices: [
       {
         label: `Большой той с байгой (−${TOI_BIG.sheep}🐑 −${TOI_BIG.horses}🐎)`,
         why: (s) => (s.sheep < TOI_BIG.sheep ? `нужно ${TOI_BIG.sheep}🐑` : s.horses < TOI_BIG.horses ? 'нужен конь' : null),
-        apply: (s) => { s.sheep -= TOI_BIG.sheep; s.horses -= TOI_BIG.horses; s.atak = toiBase(s) * 2; s.bedel += 5; s.rel.aksakal = Math.max(0, s.rel.aksakal); return `О тое говорит вся степь, аксакалы довольны. Слава +${s.atak}`; },
+        apply: (s) => { s.sheep -= TOI_BIG.sheep; s.horses -= TOI_BIG.horses; s.atak = toiSlava(s, true); s.bedel += 5; s.rel.aksakal = Math.max(0, s.rel.aksakal); return `О тое говорит вся степь, аксакалы довольны. Слава +${s.atak}`; },
       },
       {
         label: `Скромный той (−${TOI_SMALL.sheep}🐑)`, why: need(TOI_SMALL.sheep, '🐑', (s) => s.sheep),
-        apply: (s) => { s.sheep -= TOI_SMALL.sheep; s.atak = toiBase(s); return `Гости довольны. Слава +${s.atak}`; },
+        apply: (s) => { s.sheep -= TOI_SMALL.sheep; s.atak = toiSlava(s, false); return `Гости довольны. Слава +${s.atak}`; },
       },
       { label: 'Без тоя', apply: (s) => { s.bedel -= 5; return 'Скупой, говорят люди. −5🤝'; } },
     ],

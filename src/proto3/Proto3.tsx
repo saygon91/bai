@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   ACTS, DOG_CAP, DOG_WOLF, FREE_HORSES, GOAL, HAY_PACK, DOG_PRICE, SEASONS, STARTS, TITLES, YEARS, YURT,
   actState, bazaarOpen, choose, doAct, endSeason, eventById, grassText, hayPrice, haySellPrice, herdInfo, horsesPerHerder, horsePrice, newGame, nextSeason,
-  actName, choiceLabel, doneLabel, isSave, sheepBuyPrice, riskIfMore, season, estate, sheepPrice, title, toAct, trade, raidChance, toiBase, tradeWhy, wolfForecast, value, winterForecast, year,
+  actName, choiceLabel, doneLabel, isSave, sheepBuyPrice, riskIfMore, season, estate, sheepPrice, title, toAct, trade, raidChance, TOI_CAP, toiSlava, tradeWhy, wolfForecast, value, winterForecast, year,
   type Obj, type StartId, type State, type Trade,
 } from './sim';
 import { Person, Scene, SPOT, type Fx } from './Scene';
@@ -108,7 +108,7 @@ function TopBar({ s, onRestart }: { s: State; onRestart(): void }) {
         <div className="p3-worth" onClick={() => setOpen(false)}>
           <b>Богатство {v}</b> = овцы {s.sheep} + кони {s.horses}×5 = {s.horses * 5} + серебро {s.silver}÷6 = {Math.floor(s.silver / 6)} + хозяйство {estate(s) - pathsWorth(s)} + пути {pathsWorth(s)}{s.atak ? <> + слава тоя {s.atak}</> : null}
           <small>Хозяйство — сколько вложено в юрту, кору, собак и беркута; пути — сколько вложено в уровни путей. Осенью {YEARS}-го года — итоговый той:
-          жир отары, юрта и уважение дадут славу (сейчас было бы {toiBase(s)}, большой той — вдвое). Звания: {TITLES.map((x) => `${x.name} от ${x.from}`).join(' · ')}. Цель за {YEARS} года — Бай, {GOAL}.</small>
+          жир отары, юрта и уважение дадут славу (сейчас скромный той дал бы {toiSlava(s, false)}, большой — {toiSlava(s, true)}, не больше {TOI_CAP}). Звания: {TITLES.map((x) => `${x.name} от ${x.from}`).join(' · ')}. Цель за {YEARS} года — Бай, {GOAL}.</small>
         </div>
       )}
     </header>
@@ -160,7 +160,7 @@ function Winter({ s }: { s: State }) {
 function Panel({ s, obj, set, act }: { s: State; obj: Obj; set(s: State): void; act(id: string): void }) {
   const se = season(s);
   // пройденный путь не показываем
-  const acts = ACTS.filter((a) => a.obj === obj && a.seasons.includes(se) && !(a.id.startsWith('up_') && a.why?.(s) === 'путь пройден'));
+  const acts = ACTS.filter((a) => a.obj === obj && a.seasons.includes(se) && !(/^upx?_/.test(a.id) && ['путь пройден', 'только за серебро'].includes(a.why?.(s) ?? '')));
   const risk = riskIfMore(s);
   return (
     <section className="p3-panel">

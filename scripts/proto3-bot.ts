@@ -52,7 +52,7 @@ function act(s0: St, focus: Focus): St {
     else break;
   }
   const pri: string[] = [];
-  if (focus !== 'none') pri.push(`up_${focus}`, ...BET[focus]);
+  if (focus !== 'none') pri.push(`up_${focus}`, `upx_${focus}`, ...BET[focus]);
   if (se !== 3 && (S.raidChance(s) >= 0.24 || S.wolfForecast(s) >= 3)) pri.push('guard');
   if (se === 0) pri.push('yurt', 'marry', 'shear');
   if (se === 1) pri.push(S.winterForecast(s).hungry > 0 ? 'hay' : 'jailau', 'jailau', 'qora', 'hay');
@@ -68,6 +68,8 @@ function act(s0: St, focus: Focus): St {
     if (id === 'yurt' && s.yurt >= 2) continue;
     if (id === 'qora' && (s.sheep < 25 || s.qora >= 1)) continue;
     if (id.startsWith('up_') && id !== `up_${focus}` && s.silver < 60) continue;
+    // скотом — только если отара и табун не оскудеют
+    if (id.startsWith('upx_') && (s.sheep < 25 || s.horses < 6)) continue;
     if (can(s, id)) s = S.doAct(s, id);
   }
   // к бию нужно уважение: не тратить его на помощь рода, пока не стал бием

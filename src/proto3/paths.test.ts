@@ -347,3 +347,35 @@ describe('правки после ревью', () => {
     expect(actState(at('zhetim'), ACTS.find((a) => a.id === 'gift_aksakal')!).ok).toBe(false);
   });
 });
+
+import { TOI_CAP, toiSlava } from './sim';
+
+describe('оплата скотом и той', () => {
+  it('скакуна можно взять тремя конями без серебра', () => {
+    const s = at('zhylqy', { silver: 0, horses: 6 });
+    const act = ACTS.find((a) => a.id === 'upx_tabun')!;
+    expect(actState(s, act).ok).toBe(true);
+    const t = doAct(s, 'upx_tabun');
+    expect(t.paths.tabun).toBe(2);
+    expect(t.horses).toBe(3);
+    expect(t.silver).toBe(0);
+  });
+
+  it('скотом — причина, если скота мало', () => {
+    const s = at('zhylqy', { silver: 0, horses: 2 });
+    expect(actState(s, ACTS.find((a) => a.id === 'upx_tabun')!).why).toBe('нужно 3🐎');
+  });
+
+  it('барана можно взять овцами', () => {
+    const s = at('zhylqy', { silver: 0, sheep: 10 });
+    const t = doAct(s, 'upx_otara');
+    expect(t.paths.otara).toBe(1);
+    expect(t.sheep).toBe(3);
+  });
+
+  it('слава тоя не выше потолка', () => {
+    const s = at('zhylqy', { fat: 1, yurt: 3, bedel: 90 });
+    expect(toiSlava(s, false)).toBeLessThanOrEqual(TOI_CAP / 2);
+    expect(toiSlava(s, true)).toBe(TOI_CAP);
+  });
+});

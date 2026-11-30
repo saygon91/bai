@@ -54,6 +54,8 @@ export const SPOT: Record<string, { x: number; y: number; tag: string }> = {
   bet_zimovye: { x: 160, y: 356, tag: 'на съезд биев' },
   train: { x: 330, y: 304, tag: 'тренирует' },
 };
+// подъём пути скотом стоит там же, где за серебро
+for (const k of Object.keys(SPOT)) if (k.startsWith('up_')) SPOT[`upx_${k.slice(3)}`] = SPOT[k];
 export interface Fx { id: number; text: string; x: number; y: number }
 
 function Hot({ obj, sel, badge, onPick, label, children }: { obj: Obj; sel: Obj | null; badge: number; onPick(o: Obj): void; label: string; children: ReactNode }) {
