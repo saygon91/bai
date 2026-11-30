@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
-  ACTS, DOG_CAP, DOG_WOLF, FREE_HORSES, GOAL, HAY_PACK, DOG_PRICE, RAM_PRICE, SEASONS, STARTS, TITLES, YEARS, YURT,
+  ACTS, DOG_CAP, DOG_WOLF, FREE_HORSES, GOAL, HAY_PACK, DOG_PRICE, SEASONS, STARTS, TITLES, YEARS, YURT,
   actState, bazaarOpen, choose, doAct, endSeason, eventById, grassText, hayPrice, haySellPrice, herdInfo, horsesPerHerder, horsePrice, newGame, nextSeason,
-  ramGain, riskIfMore, season, estate, sheepPrice, title, toAct, trade, raidChance, toiBase, tradeWhy, wolfForecast, value, winterForecast, year,
+  actName, isSave, riskIfMore, season, estate, sheepPrice, title, toAct, trade, raidChance, toiBase, tradeWhy, wolfForecast, value, winterForecast, year,
   type Obj, type StartId, type State, type Trade,
 } from './sim';
 import { Person, Scene, SPOT, type Fx } from './Scene';
@@ -14,10 +14,9 @@ function load(): State | null {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return null;
-    const s = JSON.parse(raw) as State;
+    const s: unknown = JSON.parse(raw);
     // сохранение от другой версии прототипа — начинаем заново
-    if (!s || typeof s.turn !== 'number' || !Array.isArray(s.people) || !s.phase) return null;
-    return s;
+    return isSave(s) ? s : null;
   } catch {
     return null;
   }
@@ -178,7 +177,7 @@ function Panel({ s, obj, set, act }: { s: State; obj: Obj; set(s: State): void; 
       {obj === 'herd' && (
         <>
           <p className="p3-people">
-            Жир {Math.round(s.fat * 100)}% · порода {s.breed}/2 · собак {s.dogs}
+            Жир {Math.round(s.fat * 100)}% · собак {s.dogs}
           </p>
           <p className="p3-explain">
             <b>Жир</b> — упитанность отары. Нагуливают летом, на дальнем жайляу втрое быстрее. Жирные овцы
@@ -197,7 +196,7 @@ function Panel({ s, obj, set, act }: { s: State; obj: Obj; set(s: State): void; 
           const done = !a.repeat && s.done.includes(a.id);
           return (
             <button key={a.id} type="button" className={`p3-act${done ? ' done' : ''}`} disabled={!st.ok} onClick={() => act(a.id)}>
-              <span className="n">{done ? '✓ ' : ''}{a.name}</span>
+              <span className="n">{done ? '✓ ' : ''}{actName(s, a)}</span>
               <span className="h">{a.hint(s)}</span>
               <span className="c">
                 {st.why && !done ? st.why : a.dela ? '1 рука' : 'без руки'}
@@ -227,10 +226,6 @@ function Bazaar({ s, set }: { s: State; set(s: State): void }) {
       <div>
         <span>🐕 {DOG_PRICE}🪙</span>{b('buyDog', '+1 тобет')}
         <small className="muted">каждый пасёт ещё {DOG_CAP} овец и отгоняет волков (−{Math.round(DOG_WOLF * 100)}%) · у тебя {s.dogs}/3</small>
-      </div>
-      <div>
-        <span>🐏 {s.breed < 2 ? `${RAM_PRICE[s.breed]}🪙` : '—'}</span>{b('buyRam', 'породистый баран')}
-        <small className="muted">{s.breed < 2 ? `каждую весну ягнят +20% (сейчас это +${ramGain(s)} в год)` : 'порода лучшая'}</small>
       </div>
     </div>
   );
