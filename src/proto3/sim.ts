@@ -339,7 +339,9 @@ export const ACTS: Act[] = [
 ];
 
 export function foalsExpected(s: State, mating = s.done.includes('foals')): number {
-  return Math.floor(s.horses * (mating ? 0.4 : 0.15) * (s.start === 'zhylqy' ? 1.5 : 1));
+  const n = Math.floor(s.horses * (mating ? 0.4 : 0.15) * (s.start === 'zhylqy' ? 1.5 : 1));
+  // при случке пара коней даёт хотя бы одного жеребёнка
+  return mating && s.horses >= 2 ? Math.max(1, n) : n;
 }
 
 export function actState(s: State, a: Act): { ok: boolean; why: string | null } {
@@ -395,7 +397,7 @@ export function tradeWhy(s: State, t: Trade, n = 1): string | null {
     case 'sellHorse': return s.horses >= 1 ? null : 'нет коней';
     case 'buyHorse': return s.silver >= horsePrice(s) + 6 ? null : 'мало 🪙';
     case 'buyHay': return s.silver >= hayPrice(s) ? null : 'мало 🪙';
-    case 'sellHay': return s.hay >= HAY_PACK ? null : 'мало 🌾';
+    case 'sellHay': return s.hay < HAY_PACK ? 'мало 🌾' : s.hay - HAY_PACK < hayNeed(s) ? 'нужно на зиму' : null;
     case 'buyDog': return s.dogs >= MAX_DOGS ? 'хватит' : s.silver >= DOG_PRICE ? null : 'мало 🪙';
     case 'buyRam': return s.breed >= 2 ? 'лучше нет' : s.silver >= RAM_PRICE[s.breed] ? null : 'мало 🪙';
   }
