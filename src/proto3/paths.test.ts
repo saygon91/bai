@@ -306,3 +306,13 @@ describe('журнал', () => {
     expect(last).not.toContain('Бий');
   });
 });
+
+import { doneLabel } from './sim';
+
+describe('сделанное дело', () => {
+  it('подписано тем, что сделали, а не следующим уровнем', () => {
+    const s = at('zhylqy', { silver: 40, horses: 5 });
+    const t = doAct(s, 'up_tabun');
+    expect(doneLabel(t, 'up_tabun')).toBe('Табун: Скакун');
+  });
+});

@@ -345,6 +345,9 @@ export const ACTS: Act[] = [
 ];
 
 export const actName = (s: State, a: Act) => (typeof a.name === 'function' ? a.name(s) : a.name);
+/** подпись уже сделанного дела — как оно называлось в момент дела */
+export const doneLabel = (s: State, id: string) =>
+  s.log?.[s.done.indexOf(id)] ?? actName(s, ACTS.find((x) => x.id === id)!);
 
 /** жеребята идут сами; наставник (Табун 1) — вдвое больше, и пара коней даёт хотя бы одного */
 export function foalsExpected(s: State): number {

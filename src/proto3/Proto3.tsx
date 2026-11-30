@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   ACTS, DOG_CAP, DOG_WOLF, FREE_HORSES, GOAL, HAY_PACK, DOG_PRICE, SEASONS, STARTS, TITLES, YEARS, YURT,
   actState, bazaarOpen, choose, doAct, endSeason, eventById, grassText, hayPrice, haySellPrice, herdInfo, horsesPerHerder, horsePrice, newGame, nextSeason,
-  actName, choiceLabel, isSave, sheepBuyPrice, riskIfMore, season, estate, sheepPrice, title, toAct, trade, raidChance, toiBase, tradeWhy, wolfForecast, value, winterForecast, year,
+  actName, choiceLabel, doneLabel, isSave, sheepBuyPrice, riskIfMore, season, estate, sheepPrice, title, toAct, trade, raidChance, toiBase, tradeWhy, wolfForecast, value, winterForecast, year,
   type Obj, type StartId, type State, type Trade,
 } from './sim';
 import { Person, Scene, SPOT, type Fx } from './Scene';
@@ -201,8 +201,8 @@ function Panel({ s, obj, set, act }: { s: State; obj: Obj; set(s: State): void; 
           const done = !a.repeat && s.done.includes(a.id);
           return (
             <button key={a.id} type="button" className={`p3-act${done ? ' done' : ''}`} disabled={!st.ok} onClick={() => act(a.id)}>
-              <span className="n">{done ? '✓ ' : ''}{actName(s, a)}</span>
-              <span className="h">{a.hint(s)}</span>
+              <span className="n">{done ? `✓ ${doneLabel(s, a.id)}` : actName(s, a)}</span>
+              {!done && <span className="h">{a.hint(s)}</span>}
               <span className="c">
                 {st.why && !done ? st.why : a.dela ? '1 рука' : 'без руки'}
                 {st.ok && a.dela && risk.sheep > 0 ? <em> · ⚠ {risk.sheep}🐑 без пастуха</em> : null}
