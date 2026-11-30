@@ -216,7 +216,7 @@ function Panel({ s, obj, set, act }: { s: State; obj: Obj; set(s: State): void; 
 function Bazaar({ s, set }: { s: State; set(s: State): void }) {
   const b = (t: Trade, label: string, n = 1) => (
     <button type="button" disabled={!!tradeWhy(s, t, n)} title={tradeWhy(s, t, n) ?? undefined} onClick={() => set(trade(s, t, n))}>
-      {t === 'sellHay' && tradeWhy(s, t, n) === 'нужно на зиму' ? 'сено нужно на зиму' : label}
+      {t === 'sellHay' && tradeWhy(s, t, n)?.startsWith('нужно') ? `сено ${tradeWhy(s, t, n)}` : label}
     </button>
   );
   return (

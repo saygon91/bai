@@ -232,7 +232,10 @@ export function lambsExpected(s: State, lambing = s.done.includes('lambing')): n
 }
 const hayYield = (s: State) => round((season(s) === 1 ? 30 : 14) * s.grass);
 /** сколько сена нужно на обычную зиму сверх тебіна */
-export const hayNeed = (s: State) => Math.max(0, flock(s) - round(flock(s) * clamp(0.35 * s.grass, 0.2, 0.45)));
+export const hayNeed = (s: State, zhut = false) =>
+  Math.max(0, flock(s) - round(flock(s) * (zhut ? 0.05 : clamp(0.35 * s.grass, 0.2, 0.45))));
+/** приметы обещают лютую зиму */
+export const omenZhut = (s: State) => s.omen.includes('лютой');
 /** сколько ягнят в год добавит следующий баран */
 export function ramGain(s: State): number {
   if (s.breed >= 2) return 0;
@@ -397,7 +400,10 @@ export function tradeWhy(s: State, t: Trade, n = 1): string | null {
     case 'sellHorse': return s.horses >= 1 ? null : 'нет коней';
     case 'buyHorse': return s.silver >= horsePrice(s) + 6 ? null : 'мало 🪙';
     case 'buyHay': return s.silver >= hayPrice(s) ? null : 'мало 🪙';
-    case 'sellHay': return s.hay < HAY_PACK ? 'мало 🌾' : s.hay - HAY_PACK < hayNeed(s) ? 'нужно на зиму' : null;
+    case 'sellHay':
+      if (s.hay < HAY_PACK) return 'мало 🌾';
+      if (s.hay - HAY_PACK < hayNeed(s)) return 'нужно на зиму';
+      return omenZhut(s) && s.hay - HAY_PACK < hayNeed(s, true) ? 'нужно на жұт' : null;
     case 'buyDog': return s.dogs >= MAX_DOGS ? 'хватит' : s.silver >= DOG_PRICE ? null : 'мало 🪙';
     case 'buyRam': return s.breed >= 2 ? 'лучше нет' : s.silver >= RAM_PRICE[s.breed] ? null : 'мало 🪙';
   }
@@ -696,12 +702,12 @@ export const EVENTS: Ev[] = [
   // ----- сюжет: Тілеу -----
   {
     id: 'thief', icon: '🐎', title: 'Конокрады', weight: (s) => 1 + s.horses / 6,
-    text: () => 'Ночью угнали коня. Следы ведут к аулу Тілеу.',
+    text: (s) => 'Ночью угнали коня. Следы ведут к аулу Тілеу. ' + (s.start === 'zhylqy' ? 'Ты табунщик: догонишь 4 раза из 5.' : 'Догнать удаётся 3 раза из 5.'),
     when: (s) => s.horses >= 2 && !f(s, 'feudOver'),
     choices: [
       {
         label: 'Догнать (1 рука)', why: (s) => (s.used >= hands(s) ? 'нет рук' : null),
-        apply: (s) => { s.used++; if (chance(s, 0.6)) { s.bedel += 3; return 'Догнал и вернул. +3🤝'; } s.horses--; return 'Ушли. −1🐎'; },
+        apply: (s) => { s.used++; if (chance(s, s.start === 'zhylqy' ? 0.8 : 0.6)) { s.bedel += 3; return 'Догнал и вернул. +3🤝'; } s.horses--; return 'Ушли. −1🐎'; },
       },
       { label: 'К бию (−3🐑)', why: need(3, '🐑', (s) => s.sheep), apply: (s) => { s.sheep -= 3; return 'Бий вернул коня.'; } },
       { label: 'Ответная барымта', apply: (s) => { s.flags.feud = s.turn; if (chance(s, 0.5)) return 'Вернул своего. Тілеу затаил злобу.'; s.horses--; return 'Не вышло. −1🐎. Вражда.'; } },
