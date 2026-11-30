@@ -1,6 +1,6 @@
 // Пути развития: во что вкладываешься. Правило: на верхнем уровне этого модуля
 // не вызывать функции из sim.ts (модули ссылаются друг на друга) — только внутри функций.
-import { STARTS, chance, season, type Act, type Obj, type State } from './sim';
+import { STARTS, chance, season, type Act, type Ev, type Obj, type State } from './sim';
 
 export type PathId = 'otara' | 'tabun' | 'sauda' | 'ru';
 export const PATH_IDS: PathId[] = ['otara', 'tabun', 'sauda', 'ru'];
@@ -98,6 +98,7 @@ export const PATH_ACTS: Act[] = (Object.keys(PATHS) as PathId[]).map((p) => ({
     s.sheep -= l.cost.sheep ?? 0;
     s.horses -= l.cost.horses ?? 0;
     s.paths[p] = pathLevel(s, p) + 1;
+    forkOnUpgrade(s, p, s.paths[p]);
   },
 }));
 
@@ -209,3 +210,88 @@ export const BET_ACTS: Act[] = [
     apply: (s) => { s.sheep -= ZIMOVYE.sheep; s.flags.zimovye = s.turn; s.bets.push({ id: 'zimovye', due: s.turn + 1, stake: { sheep: ZIMOVYE.sheep }, bonus: 0 }); },
   },
 ];
+
+// ---------- мягкие развилки и цепочки событий ----------
+const relDown = (s: State, who: keyof State['rel']) => { s.rel[who] = Math.max(-2, s.rel[who] - 1); };
+
+/** подъём одного пути задевает людей, нужных другому */
+export function forkOnUpgrade(s: State, p: PathId, level: number): void {
+  if (level !== 2) return;
+  if (p === 'ru') relDown(s, 'alim');
+  if (p === 'sauda') { relDown(s, 'aksakal'); relDown(s, 'tileu'); }
+  if (p === 'tabun') relDown(s, 'tileu');
+}
+
+const busy = (s: State) => (s.used >= s.people.length ? 'нет рук' : null);
+
+export const PATH_EVENTS: Ev[] = [
+  {
+    id: 'alimJudge', icon: '⚖️', title: 'Әлім пришёл на суд', urgent: true, once: true,
+    text: () => 'Ты судил родню купца Әліма, он обижен. Теперь он сам судится с соседом и просит решить в его пользу.',
+    when: (s) => pathLevel(s, 'ru') >= 2 && s.rel.alim < 0,
+    choices: [
+      { label: 'Подсудить Әліму (−6🤝)', apply: (s) => { s.rel.alim = 0; s.bedel -= 6; return 'Әлім снова друг. Люди шепчутся о бие. −6🤝'; } },
+      { label: 'Судить честно (+3🤝)', apply: (s) => { s.bedel += 3; return 'Люди уважают. Әлім затаил обиду. +3🤝'; } },
+    ],
+  },
+  {
+    id: 'aksakalGrumble', icon: '👴', title: 'Аксакалы ворчат', urgent: true, once: true,
+    text: () => '«Торгаш, а не степняк», — говорят старики. Помощи рода не жди.',
+    when: (s) => s.rel.aksakal < 0,
+    choices: [
+      { label: 'Подарок аксакалам (−5🐑)', why: (s) => (s.sheep < 5 ? 'нужно 5🐑' : null), apply: (s) => { s.sheep -= 5; s.rel.aksakal = 0; return 'Старики смягчились.'; } },
+      { label: 'Пусть ворчат', apply: () => 'Род отвернулся. Помощи не будет, пока не помиришься.' },
+    ],
+  },
+  {
+    id: 'tileuRival', icon: '🏇', title: 'Тілеу вызывает', weight: 2,
+    text: () => 'Тілеу злится, что твой конь обходит его рыжего. Зовёт на байгу один на один.',
+    when: (s) => pathLevel(s, 'tabun') >= 2 && s.rel.tileu < 0,
+    choices: [
+      { label: 'Уступить нарочно (−3🤝)', apply: (s) => { s.rel.tileu = 0; s.bedel -= 3; return 'Тілеу доволен и забыл обиду. −3🤝'; } },
+      {
+        label: 'Мириться через бия', why: (s) => (pathLevel(s, 'ru') >= 2 ? null : 'нужен Род 2'),
+        apply: (s) => { s.rel.tileu = 0; return 'Ты сам бий — рассудил миром.'; },
+      },
+      {
+        label: 'Принять вызов',
+        apply: (s) => {
+          if (chance(s, 0.5)) { s.silver += 20; s.bedel += 4; return 'Твой конь первый! +20🪙 +4🤝. Тілеу злее прежнего.'; }
+          s.horses = Math.max(0, s.horses - 1); return 'Рыжий первый. Конь — проигрыш. −1🐎';
+        },
+      },
+    ],
+  },
+  {
+    id: 'bandits', icon: '🗡', title: 'Разбойники на дороге', weight: 2,
+    text: () => 'Слух: на бухарской дороге шайка. Твой караван ещё в пути.',
+    when: (s) => hasBet(s, 'caravan'),
+    choices: [
+      { label: 'Послать джигита (1 рука)', why: busy, apply: (s) => { s.used++; bump(s, 'caravan', 0.15); return 'Джигит догнал караван. Шанс +15%.'; } },
+      { label: 'Откупиться (−10🪙)', why: (s) => (s.silver < 10 ? 'нужно 10🪙' : null), apply: (s) => { s.silver -= 10; bump(s, 'caravan', 0.25); return 'Атаман взял серебро. Шанс +25%.'; } },
+      { label: 'Пусть повезёт', apply: () => 'Остаётся ждать.' },
+    ],
+  },
+  {
+    id: 'alimScale', icon: '⚖️', title: 'Әлім и весы', weight: 1,
+    text: () => 'Ты видел, как Әлім обвесил покупателя. Он просит промолчать и делится выручкой.',
+    when: (s) => pathLevel(s, 'sauda') >= 1,
+    choices: [
+      { label: 'Промолчать (+10🪙, −3🤝)', apply: (s) => { s.silver += 10; s.bedel -= 3; s.rel.alim = Math.min(2, s.rel.alim + 1); return 'Әлім благодарен. Совесть ноет. −3🤝'; } },
+      { label: 'Сказать людям (+4🤝)', apply: (s) => { s.bedel += 4; relDown(s, 'alim'); return 'Люди благодарны. Әлім обижен.'; } },
+    ],
+  },
+  {
+    id: 'emshi', icon: '🌿', title: 'Ученик емші', once: true, weight: 1,
+    text: () => 'Молодой лекарь скота просится пожить в ауле.',
+    when: (s) => pathLevel(s, 'otara') >= 1,
+    choices: [
+      { label: 'Приютить (−3🐑)', why: (s) => (s.sheep < 3 ? 'нужно 3🐑' : null), apply: (s) => { s.sheep -= 3; s.flags.emshi = s.turn; return 'Теперь мор лечим даром.'; } },
+      { label: 'Не нужно', apply: () => 'Ушёл в другой аул.' },
+    ],
+  },
+];
+
+function bump(s: State, id: BetId, by: number) {
+  for (const b of s.bets) if (b.id === id) b.bonus += by;
+}

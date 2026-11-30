@@ -227,3 +227,72 @@ describe('ставки', () => {
     expect(t.saun?.n).toBe(45);
   });
 });
+
+import { EVENTS } from './sim';
+
+const weight = (s: State, id: string) => {
+  const e = EVENTS.find((x) => x.id === id)!;
+  return typeof e.weight === 'function' ? e.weight(s) : e.weight ?? 1;
+};
+
+describe('мягкие развилки и цепочки', () => {
+  it('бий обижает Әліма: бонус Торговли пропадает', () => {
+    const s = at('zhetim', { sheep: 30, bedel: 25, turn: 1 });
+    s.paths.ru = 1;
+    s.paths.sauda = 1;
+    const price = sheepPrice(s);
+    const t = doAct(s, 'up_ru');
+    expect(t.paths.ru).toBe(2);
+    expect(t.rel.alim).toBe(-1);
+    expect(sheepPrice(t)).toBe(price - 1);
+  });
+
+  it('торговля обижает аксакалов: помощи рода нет', () => {
+    const s = at('zhetim', { silver: 40, bedel: 30 });
+    s.paths.sauda = 1;
+    const t = doAct(s, 'up_sauda');
+    expect(t.rel.aksakal).toBe(-1);
+    expect(t.rel.tileu).toBe(-1);
+    expect(actState({ ...t, used: 0 }, ACTS.find((a) => a.id === 'kin')!).why).toBe('аксакалы в обиде');
+  });
+
+  it('скакун злит Тілеу: конокрады вдвое чаще', () => {
+    const s = at('zhylqy', { silver: 40, horses: 6 });
+    const t = doAct(s, 'up_tabun'); // скакун стоит коня, поэтому сравниваем с тем же табуном без обиды
+    expect(t.rel.tileu).toBe(-1);
+    expect(weight(t, 'thief')).toBeCloseTo(weight({ ...t, rel: { ...t.rel, tileu: 0 } }, 'thief') * 2);
+  });
+
+  it('Тілеу вызывает на байгу, только если в обиде', () => {
+    const s = at('zhylqy');
+    s.paths.tabun = 2;
+    const e = eventById('tileuRival');
+    expect(e.when(s)).toBe(false);
+    s.rel.tileu = -1;
+    expect(e.when(s)).toBe(true);
+  });
+
+  it('разбойники: откупился — караван вернётся вернее', () => {
+    const s = at('zhetim', { silver: 20 });
+    s.paths.sauda = 1;
+    s.bets = [{ id: 'caravan', due: 5, stake: { sheep: 10 }, bonus: 0 }];
+    const e = eventById('bandits');
+    expect(e.when(s)).toBe(true);
+    const before = betChance(s, s.bets[0]);
+    const t = structuredClone(s);
+    e.choices[1].apply(t);
+    expect(betChance(t, t.bets[0])).toBeCloseTo(before + 0.25);
+  });
+
+  it('емші в ауле: лечение от мора даром', () => {
+    const s = at('zhetim', { silver: 0, sheep: 30 });
+    const sick = eventById('sick').choices[0];
+    expect(sick.why?.(s)).toBeTruthy();
+    const t = structuredClone(s);
+    eventById('emshi').choices[0].apply(t);
+    expect(sick.why?.(t) ?? null).toBeNull();
+    const u = structuredClone(t);
+    sick.apply(u);
+    expect(u.silver).toBe(0);
+  });
+});

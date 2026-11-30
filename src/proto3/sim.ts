@@ -1,5 +1,5 @@
 // Прототип 3: герой на фоне своего аула. Сезон = событие → дела кликом по сцене → итог.
-import { BET_ACTS, PATH_ACTS, pathSeasonIncome, pathsWorth, refundBets, resolveBets, winterBusy, type Bet, type PathId } from './paths';
+import { BET_ACTS, PATH_ACTS, PATH_EVENTS, pathSeasonIncome, pathsWorth, refundBets, resolveBets, winterBusy, type Bet, type PathId } from './paths';
 
 export type Season = 0 | 1 | 2 | 3;
 export const SEASONS = ['Весна', 'Лето', 'Осень', 'Зима'] as const;
@@ -329,7 +329,7 @@ export const ACTS: Act[] = [
   },
   {
     id: 'kin', obj: 'family', name: 'Просить помощи у рода', seasons: [0, 1, 2, 3], dela: 0,
-    why: (s) => (s.bedel < kinNeed(s) ? `нужно ${kinNeed(s)}🤝` : (s.flags.kinYear ?? 0) === year(s) ? 'уже просил в этом году' : null),
+    why: (s) => (s.rel.aksakal < 0 ? 'аксакалы в обиде' : s.bedel < kinNeed(s) ? `нужно ${kinNeed(s)}🤝` : (s.flags.kinYear ?? 0) === year(s) ? 'уже просил в этом году' : null),
     hint: (s) => `+${kinGives(s)}🐑 · −6🤝`,
     apply: (s) => { s.sheep += kinGives(s); s.bedel -= 6; s.flags.kinYear = year(s); },
   },
@@ -719,7 +719,7 @@ export const EVENTS: Ev[] = [
   },
   // ----- сюжет: Тілеу -----
   {
-    id: 'thief', icon: '🐎', title: 'Конокрады', weight: (s) => 1 + s.horses / 6,
+    id: 'thief', icon: '🐎', title: 'Конокрады', weight: (s) => (1 + s.horses / 6) * (s.rel.tileu < 0 ? 2 : 1),
     text: (s) => 'Ночью угнали коня. Следы ведут к аулу Тілеу. ' + (s.start === 'zhylqy' ? 'Ты табунщик: догонишь 4 раза из 5.' : 'Догнать удаётся 3 раза из 5.'),
     when: (s) => s.horses >= 2 && !f(s, 'feudOver'),
     choices: [
@@ -787,7 +787,11 @@ export const EVENTS: Ev[] = [
     text: () => 'Овцы там кашляют и падают.',
     when: (s) => s.sheep >= 20,
     choices: [
-      { label: 'Емші (−6🪙)', why: need(6, '🪙', (s) => s.silver), apply: (s) => { s.silver -= 6; return 'Окурили отару — обошлось.'; } },
+      {
+        label: (s) => (s.flags.emshi !== undefined ? 'Свой емші (даром)' : 'Емші (−6🪙)'),
+        why: (s) => (s.flags.emshi !== undefined ? null : need(6, '🪙', (x) => x.silver)(s)),
+        apply: (s) => { if (s.flags.emshi === undefined) s.silver -= 6; return 'Окурили отару — обошлось.'; },
+      },
       { label: 'Отделить больных (1 рука)', why: (s) => (s.used >= hands(s) ? 'нет рук' : null), apply: (s) => { s.used++; const n = lose(s, round(flock(s) * 0.04)); return `−${n}🐑`; } },
       { label: 'Пронесёт', apply: (s) => { if (chance(s, 0.5)) { const n = lose(s, round(flock(s) * 0.18)); return `Мор дошёл. −${n}🐑`; } return 'Пронесло.'; } },
     ],
@@ -951,6 +955,7 @@ export const EVENTS: Ev[] = [
     when: se(2),
     choices: [{ label: 'Учту', apply: (s) => { s.mods.boom = 1; return 'Овцы на базаре +1🪙.'; } }],
   },
+  ...PATH_EVENTS,
 ];
 
 function firstEvent(s: State): string {
