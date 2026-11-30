@@ -141,3 +141,89 @@ describe('рутина сама и доход путей', () => {
     expect(t.sheep).toBe(10);
   });
 });
+
+import { YEARS, winterForecast } from './sim';
+import { betChance, resolveBets, type Bet } from './paths';
+
+const bet = (id: Bet['id'], due: number, stake: Bet['stake'] = {}): Bet => ({ id, due, stake, bonus: 0 });
+
+describe('ставки', () => {
+  it('шансы по уровням', () => {
+    const s = at('zhetim');
+    s.paths.sauda = 1;
+    expect(betChance(s, bet('caravan', 2))).toBeCloseTo(0.6);
+    s.paths.sauda = 2;
+    expect(betChance(s, bet('caravan', 2))).toBeCloseTo(0.8);
+    s.paths.sauda = 3;
+    expect(betChance(s, bet('caravan', 2))).toBeCloseTo(0.85);
+    s.paths.tabun = 1;
+    expect(betChance(s, bet('baiga', 2))).toBeCloseTo(0.25);
+    s.paths.tabun = 3;
+    s.flags.trained = 1;
+    expect(betChance(s, bet('baiga', 2))).toBeCloseTo(0.75);
+    s.paths.ru = 2;
+    expect(betChance(s, bet('zimovye', 2))).toBeCloseTo(0.7);
+  });
+
+  it('караван: мало овец — причина', () => {
+    const s = at('zhetim', { sheep: 8 });
+    s.paths.sauda = 1;
+    expect(actState(s, ACTS.find((a) => a.id === 'bet_caravan')!).why).toBe('нужно 10🐑');
+  });
+
+  it('второй караван, пока первый в пути, — нельзя', () => {
+    const s = at('zhetim', { sheep: 30 });
+    s.paths.sauda = 1;
+    const t = doAct(s, 'bet_caravan');
+    expect(t.sheep).toBe(20);
+    expect(t.bets).toHaveLength(1);
+    const t2 = { ...t, used: 0, done: [] };
+    expect(actState(t2, ACTS.find((a) => a.id === 'bet_caravan')!).why).toBe('караван уже в пути');
+  });
+
+  it('караван возвращается примерно с объявленным шансом', () => {
+    let wins = 0;
+    const N = 400;
+    for (let i = 0; i < N; i++) {
+      const s = at('zhetim', { seed: 1000 + i * 7919, turn: 2, silver: 0 });
+      s.paths.sauda = 2;
+      s.bets = [bet('caravan', 2, { sheep: 10 })];
+      const rep: { text: string; n?: number }[] = [];
+      resolveBets(s, (_icon, text, n) => rep.push({ text, n }));
+      expect(s.bets).toHaveLength(0);
+      if (s.silver === 110) { wins++; expect(rep[0].text).toContain('караван вернулся'); }
+      else expect(rep[0].text).toContain('караван пропал');
+    }
+    expect(Math.abs(wins / N - 0.8)).toBeLessThan(0.08);
+  });
+
+  it('выигранное зимовье: зимой гибнет меньше и тебін больше', () => {
+    const s = at('zhetim', { sheep: 60, hay: 0, turn: 2 });
+    const before = winterForecast(s);
+    s.flags.goodWinter = 1;
+    const after = winterForecast(s);
+    expect(after.pasture).toBeGreaterThan(before.pasture);
+    expect(after.die).toBeLessThan(before.die);
+  });
+
+  it('ставка не успела к концу игры — вернули', () => {
+    const s = at('zhetim', { turn: YEARS * 4 - 1, sheep: 5, hay: 100 });
+    s.bets = [bet('caravan', YEARS * 4 + 1, { sheep: 10 })];
+    const t = endSeason(s);
+    expect(line(t, 'не успела')).toBeTruthy();
+    expect(t.bets).toHaveLength(0);
+    expect(t.sheep).toBeGreaterThanOrEqual(s.sheep + 10 - 3); // вернули 10🐑 (минус возможные зимние потери)
+  });
+
+  it('саун Есіма — ставка Отары', () => {
+    const e = eventById('saunOffer');
+    const s = at('zhylqy', { turn: 1 });
+    expect(e.when(s)).toBe(false);
+    s.paths.otara = 2;
+    expect(e.when(s)).toBe(true);
+    expect(e.when(at('zhetim', { turn: 0 }))).toBe(true);
+    const t = structuredClone(s);
+    e.choices[0].apply(t);
+    expect(t.saun?.n).toBe(45);
+  });
+});

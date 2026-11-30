@@ -1,5 +1,5 @@
 // Прототип 3: герой на фоне своего аула. Сезон = событие → дела кликом по сцене → итог.
-import { PATH_ACTS, pathSeasonIncome, pathsWorth, winterBusy, type PathId } from './paths';
+import { BET_ACTS, PATH_ACTS, pathSeasonIncome, pathsWorth, refundBets, resolveBets, winterBusy, type Bet, type PathId } from './paths';
 
 export type Season = 0 | 1 | 2 | 3;
 export const SEASONS = ['Весна', 'Лето', 'Осень', 'Зима'] as const;
@@ -89,6 +89,8 @@ export interface State {
   paths: Record<PathId, number>;
   /** отношения с людьми: от −2 до 2 */
   rel: { alim: number; tileu: number; aksakal: number };
+  /** ставки в ожидании итога */
+  bets: Bet[];
   people: Member[];
   kids: number;
   bedel: number;
@@ -194,7 +196,7 @@ export function newGame(id: StartId, seed = Date.now() % 1e9): State {
     start: id, hero: st.name, turn: 0,
     sheep: st.sheep, horses: st.horses, silver: st.silver, hay: st.hay, fat: 0.4,
     yurt: st.yurt, qora: 0, dogs: 0, berkut: false,
-    paths: { otara: 0, tabun: 0, sauda: 0, ru: 0, ...st.paths }, rel: { alim: 0, tileu: 0, aksakal: 0 },
+    paths: { otara: 0, tabun: 0, sauda: 0, ru: 0, ...st.paths }, rel: { alim: 0, tileu: 0, aksakal: 0 }, bets: [],
     people: st.people.map((p) => ({ ...p })), kids: 0, bedel: st.bedel,
     wolves: 1, grass: 1, zhut: false, omen: '', saun: null, debt: st.debt,
     used: 0, done: [], mods: {}, flags: {}, seed: seed | 0,
@@ -239,8 +241,10 @@ export function lambsExpected(s: State): number {
 }
 const hayYield = (s: State) => round((season(s) === 1 ? 30 : 14) * s.grass);
 /** сколько сена нужно на обычную зиму сверх тебіна */
-export const hayNeed = (s: State, zhut = false) =>
-  Math.max(0, flock(s) - round(flock(s) * (zhut ? 0.05 : clamp(0.35 * s.grass, 0.2, 0.45))));
+export const hayNeed = (s: State, zhut = false) => Math.max(0, flock(s) - round(flock(s) * pastureShare(s, zhut)));
+/** доля отары, что прокормится тебіном; лучшее зимовье (спор биев) — +10% */
+export const pastureShare = (s: State, zhut: boolean) =>
+  (zhut ? 0.05 : clamp(0.35 * s.grass, 0.2, 0.45)) + (s.flags.goodWinter ? 0.1 : 0);
 /** приметы обещают лютую зиму */
 export const omenZhut = (s: State) => s.omen.includes('лютой');
 /** тонкорунная порода (Отара 2) — стрижка вдвое дороже */
@@ -335,6 +339,7 @@ export const ACTS: Act[] = [
     apply: () => {},
   },
   ...PATH_ACTS,
+  ...BET_ACTS,
 ];
 
 export const actName = (s: State, a: Act) => (typeof a.name === 'function' ? a.name(s) : a.name);
@@ -431,11 +436,10 @@ export function trade(s0: State, t: Trade, n = 1): State {
 export interface WinterForecast { need: number; pasture: number; hay: number; hungry: number; die: number; dieZhut: number }
 function winterCalc(s: State, zhut: boolean) {
   const f = flock(s);
-  const pastureShare = zhut ? 0.05 : clamp(0.35 * s.grass, 0.2, 0.45);
-  const pasture = round(f * pastureShare);
+  const pasture = round(f * pastureShare(s, zhut));
   const hungry = Math.max(0, f - pasture - s.hay);
   const fed = f - hungry;
-  const q = 1 - 0.3 * s.qora;
+  const q = (1 - 0.3 * s.qora) * (s.flags.goodWinter ? 0.6 : 1);
   const die = round((hungry * (zhut ? 0.6 : 0.45) + fed * (zhut ? 0.08 : 0.03) * (1.4 - s.fat)) * q);
   return { pasture, hungry, die, fed, hayUsed: Math.min(s.hay, Math.max(0, f - pasture)) };
 }
@@ -542,6 +546,8 @@ export function endSeason(s0: State): State {
     if (s.berkut) { s.silver += 10; add('🦅', 'беркут добыл лис', 10); }
     s.fat = clamp(s.fat * 0.4 + 0.35 * (w.fed / Math.max(1, f)), 0.15, 1);
   }
+  resolveBets(s, add);
+  if (s.turn >= YEARS * 4 - 1) refundBets(s, add);
   // плата жалшы
   const h = hired(s);
   if (h) {
@@ -600,6 +606,8 @@ export interface Ev {
   choices: Choice[];
 }
 
+/** откорм отары Есіма — ставка Отары: чем выше путь, тем больше доверит */
+const saunSize = (s: State) => 30 + 15 * Math.max(0, s.paths.otara - 1);
 const need = (n: number, what: string, have: (s: State) => number) => (s: State) => (have(s) >= n ? null : `нужно ${n}${what}`);
 const se = (...xs: Season[]) => (s: State) => xs.includes(season(s));
 const f = (s: State, k: string) => s.flags[k] !== undefined;
@@ -631,11 +639,11 @@ export const EVENTS: Ev[] = [
   // ----- сюжет: Есім и саун -----
   {
     id: 'saunOffer', icon: '🤝', title: 'Бай Есім', once: true,
-    text: () => 'Даёт 30 своих овец на выпас до следующего лета. Приплод пополам, пропажу вернёшь своими.',
-    when: (s) => s.turn <= 2 && flock(s) < 70 && s.start !== 'mirza',
+    text: (s) => `Даёт ${saunSize(s)} своих овец на откорм до следующего лета. Приплод пополам, пропажу вернёшь своими.`,
+    when: (s) => s.paths.otara >= 1 && s.turn <= 6 && flock(s) < 70,
     weight: 2,
     choices: [
-      { label: 'Беру 30🐑 Есіма', apply: (s) => { s.saun = { n: 30, lost: 0 }; s.flags.saunTurn = s.turn; return 'Отара выросла — нужны руки.'; } },
+      { label: (s) => `Беру ${saunSize(s)}🐑 Есіма`, apply: (s) => { s.saun = { n: saunSize(s), lost: 0 }; s.flags.saunTurn = s.turn; return 'Отара выросла — нужны руки.'; } },
       { label: 'Отказать', apply: (s) => { s.bedel -= 2; return 'Есім пожал плечами.'; } },
     ],
   },
@@ -998,5 +1006,5 @@ export function toAct(s0: State): State {
 export function isSave(x: unknown): x is State {
   if (!x || typeof x !== 'object') return false;
   const s = x as Partial<State>;
-  return typeof s.turn === 'number' && Array.isArray(s.people) && !!s.phase && !!s.paths && !!s.rel;
+  return typeof s.turn === 'number' && Array.isArray(s.people) && !!s.phase && !!s.paths && !!s.rel && Array.isArray(s.bets);
 }

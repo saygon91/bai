@@ -1,6 +1,6 @@
 // Пути развития: во что вкладываешься. Правило: на верхнем уровне этого модуля
 // не вызывать функции из sim.ts (модули ссылаются друг на друга) — только внутри функций.
-import { STARTS, season, type Act, type Obj, type State } from './sim';
+import { STARTS, chance, season, type Act, type Obj, type State } from './sim';
 
 export type PathId = 'otara' | 'tabun' | 'sauda' | 'ru';
 export const PATH_IDS: PathId[] = ['otara', 'tabun', 'sauda', 'ru'];
@@ -120,3 +120,92 @@ export function pathSeasonIncome(s: State, add: (icon: string, text: string, n?:
   if (se === 2 && pathLevel(s, 'ru') >= 2) { s.silver += 6; s.bedel += 2; add('⚖️', 'суд бия (+2🤝)', 6); }
   if (se === 0 && pathLevel(s, 'ru') >= 3) { s.sheep += 5; s.bedel += 3; add('👴', 'старшина: дары соседей (+3🤝)', 5); }
 }
+
+// ---------- ставки: итог через сезон-два ----------
+export type BetId = 'caravan' | 'baiga' | 'zimovye';
+export interface Bet {
+  id: BetId;
+  /** ход, в конце которого ставка решается */
+  due: number;
+  stake: { sheep?: number; silver?: number };
+  /** прибавка к шансу от событий */
+  bonus: number;
+}
+export const CARAVAN = { sheep: 10, win: 110 };
+export const BAIGA = { silver: 10, win: 50, bedel: 6 };
+export const ZIMOVYE = { sheep: 8 };
+
+export const hasBet = (s: State, id: BetId) => s.bets.some((b) => b.id === id);
+
+export function betChance(s: State, b: Bet): number {
+  let p = 0;
+  if (b.id === 'caravan') p = pathLevel(s, 'sauda') >= 3 ? 0.85 : pathLevel(s, 'sauda') >= 2 ? 0.8 : 0.6;
+  if (b.id === 'baiga') {
+    const t = pathLevel(s, 'tabun');
+    p = 0.25 + (t >= 2 ? 0.25 : 0) + (t >= 3 ? 0.15 : 0) + (s.flags.trained ? 0.1 : 0);
+  }
+  if (b.id === 'zimovye') p = 0.4 + 0.15 * pathLevel(s, 'ru');
+  return Math.min(0.95, Math.max(0.05, p + b.bonus));
+}
+
+type Add = (icon: string, text: string, n?: number) => void;
+
+/** решить ставки, срок которых — этот ход */
+export function resolveBets(s: State, add: Add): void {
+  for (const b of s.bets.filter((x) => x.due === s.turn)) {
+    const win = chance(s, betChance(s, b));
+    if (b.id === 'caravan') {
+      if (win) { s.silver += CARAVAN.win; add('🐫', 'караван вернулся из Бухары', CARAVAN.win); }
+      else add('🐫', `караван пропал в пути (−${CARAVAN.sheep}🐑)`);
+    }
+    if (b.id === 'baiga') {
+      if (win) { s.silver += BAIGA.win; s.bedel += BAIGA.bedel; add('🏇', `байга: твой конь первый! (+${BAIGA.bedel}🤝)`, BAIGA.win); }
+      else add('🏇', 'байга: твой конь не первый');
+      delete s.flags.trained;
+    }
+    if (b.id === 'zimovye') {
+      if (win) { s.flags.goodWinter = 1; add('⚖️', 'съезд биев: лучшее зимовье твоё'); }
+      else add('⚖️', `съезд биев: зимовье отдали другим (−${ZIMOVYE.sheep}🐑)`);
+    }
+  }
+  s.bets = s.bets.filter((x) => x.due !== s.turn);
+}
+
+/** конец игры: что не успело решиться — вернуть */
+export function refundBets(s: State, add: Add): void {
+  for (const b of s.bets) {
+    s.sheep += b.stake.sheep ?? 0;
+    s.silver += b.stake.silver ?? 0;
+    add('↩️', 'ставка не успела — вернули');
+  }
+  s.bets = [];
+}
+
+export const BET_ACTS: Act[] = [
+  {
+    id: 'bet_caravan', obj: 'bazaar', name: 'Караван в Бухару', seasons: [0, 1, 2], dela: 1,
+    why: (s) =>
+      pathLevel(s, 'sauda') < 1 ? 'нужна Торговля 1' : hasBet(s, 'caravan') ? 'караван уже в пути' : s.sheep < CARAVAN.sheep ? `нужно ${CARAVAN.sheep}🐑` : null,
+    hint: (s) => `−${CARAVAN.sheep}🐑 → через 2 сезона +${CARAVAN.win}🪙 · шанс ${Math.round(betChance(s, { id: 'caravan', due: 0, stake: {}, bonus: 0 }) * 100)}%`,
+    apply: (s) => { s.sheep -= CARAVAN.sheep; s.bets.push({ id: 'caravan', due: s.turn + 2, stake: { sheep: CARAVAN.sheep }, bonus: 0 }); },
+  },
+  {
+    id: 'bet_baiga', obj: 'horses', name: 'Записать коня на большую байгу', seasons: [0], dela: 0,
+    why: (s) => (pathLevel(s, 'tabun') < 1 ? 'нужен Табун 1' : s.silver < BAIGA.silver ? `нужно ${BAIGA.silver}🪙` : null),
+    hint: (s) => `−${BAIGA.silver}🪙 → осенью +${BAIGA.win}🪙 +${BAIGA.bedel}🤝 · шанс ${Math.round(betChance(s, { id: 'baiga', due: 0, stake: {}, bonus: 0 }) * 100)}%`,
+    apply: (s) => { s.silver -= BAIGA.silver; s.bets.push({ id: 'baiga', due: s.turn + 2, stake: { silver: BAIGA.silver }, bonus: 0 }); },
+  },
+  {
+    id: 'train', obj: 'horses', name: 'Тренировать скакуна', seasons: [1], dela: 1,
+    why: (s) => (hasBet(s, 'baiga') ? null : 'нет ставки на байгу'),
+    hint: () => 'шанс на байге +10%',
+    apply: (s) => { s.flags.trained = 1; },
+  },
+  {
+    id: 'bet_zimovye', obj: 'family', name: 'Спор за зимовье на съезде биев', seasons: [1, 2], dela: 1,
+    why: (s) =>
+      pathLevel(s, 'ru') < 1 ? 'нужен Род 1' : s.flags.zimovye !== undefined ? 'уже спорил' : s.sheep < ZIMOVYE.sheep ? `нужно ${ZIMOVYE.sheep}🐑` : null,
+    hint: (s) => `−${ZIMOVYE.sheep}🐑 подарков → лучшее зимовье до конца игры · шанс ${Math.round(betChance(s, { id: 'zimovye', due: 0, stake: {}, bonus: 0 }) * 100)}%`,
+    apply: (s) => { s.sheep -= ZIMOVYE.sheep; s.flags.zimovye = s.turn; s.bets.push({ id: 'zimovye', due: s.turn + 1, stake: { sheep: ZIMOVYE.sheep }, bonus: 0 }); },
+  },
+];
