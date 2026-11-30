@@ -33,10 +33,8 @@ function Decor({ se, x, y, i }: { se: number; x: number; y: number; i: number })
 
 /** где стоит человек, занятый делом, и подпись над ним */
 export const SPOT: Record<string, { x: number; y: number; tag: string }> = {
-  lambing: { x: 545, y: 398, tag: 'окот' },
   shear: { x: 640, y: 398, tag: 'стрижка' },
   jailau: { x: 760, y: 236, tag: 'на жайляу' },
-  foals: { x: 296, y: 322, tag: 'случка' },
   hay: { x: 128, y: 296, tag: 'сенокос' },
   guard: { x: 772, y: 412, tag: 'дозор' },
   hunt: { x: 40, y: 250, tag: 'охота' },

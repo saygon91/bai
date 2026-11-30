@@ -41,3 +41,103 @@ describe('пути и уровни', () => {
     expect(actState(s, up).why).toBe('не сезон');
   });
 });
+
+import { endSeason, eventById, foalsExpected, kinHelp, lambsExpected, nextSeason, sheepBuyPrice, sheepPrice, shearSilver } from './sim';
+
+const line = (s: State, word: string) => s.report.find((l) => l.text.includes(word));
+
+describe('рутина сама и доход путей', () => {
+  it('окота и случки как дел больше нет', () => {
+    expect(ACTS.find((a) => a.id === 'lambing')).toBeUndefined();
+    expect(ACTS.find((a) => a.id === 'foals')).toBeUndefined();
+  });
+
+  it('ягнята: норма и баран', () => {
+    const base = at('zhylqy', { sheep: 20, fat: 0.5 });
+    expect(lambsExpected(base)).toBe(16);
+    expect(lambsExpected({ ...base, paths: { ...base.paths, otara: 1 } })).toBe(22);
+  });
+
+  it('жеребята: норма и наставник', () => {
+    const s = at('zhetim');
+    expect(foalsExpected({ ...s, horses: 2, paths: { ...s.paths, tabun: 1 } })).toBe(1);
+    expect(foalsExpected({ ...s, horses: 5 })).toBe(1);
+    expect(foalsExpected({ ...s, horses: 5, paths: { ...s.paths, tabun: 1 } })).toBe(2);
+  });
+
+  it('тонкорунная порода: стрижка вдвое', () => {
+    const s = at('zhetim', { sheep: 30 });
+    expect(shearSilver({ ...s, paths: { ...s.paths, otara: 2 } })).toBe(2 * Math.round(30 * 0.3));
+  });
+
+  it('кошма: зимой серебро и одна рука занята', () => {
+    const s = at('zhetim', { sheep: 40, turn: 3, hay: 100 });
+    s.paths.otara = 3;
+    expect(line(endSeason(s), 'кошм')?.n).toBe(12);
+    const autumn = at('zhetim', { turn: 2, people: [{ name: 'Арман', role: 'hero' }] });
+    autumn.paths.otara = 3;
+    autumn.phase = 'report';
+    const w = nextSeason(autumn);
+    expect(w.used).toBe(1);
+    const done = endSeason({ ...w, phase: 'act', event: null });
+    expect(done.phase).toBe('report');
+  });
+
+  it('лавка, кумыс, бий, старшина', () => {
+    const shop = at('zhetim', { turn: 1 });
+    shop.paths.sauda = 3;
+    expect(line(endSeason(shop), 'лавк')?.n).toBe(4);
+
+    const kumys = at('zhetim', { turn: 1, horses: 6 });
+    kumys.paths.tabun = 3;
+    const k = endSeason(kumys);
+    expect(line(k, 'кумыс')?.n).toBe(3);
+    expect(k.bedel - kumys.bedel).toBe(2);
+
+    const bi = at('zhetim', { turn: 2 });
+    bi.paths.ru = 2;
+    const b = endSeason(bi);
+    expect(line(b, 'суд')?.n).toBe(6);
+    expect(b.bedel - bi.bedel).toBe(2);
+
+    const elder = at('zhetim', { turn: 0, sheep: 0 });
+    elder.paths.ru = 3;
+    const e = endSeason(elder);
+    expect(line(e, 'старшин')?.n).toBe(5);
+    expect(e.bedel - elder.bedel).toBe(3);
+  });
+
+  it('знакомство с Әлімом: цены на 1🪙 лучше, пока он не в обиде', () => {
+    const s = at('zhetim', { turn: 1 });
+    const sell = sheepPrice(s);
+    const buy = sheepBuyPrice(s);
+    s.paths.sauda = 1;
+    expect(sheepPrice(s)).toBe(sell + 1);
+    expect(sheepBuyPrice(s)).toBe(buy - 1);
+    s.rel.alim = -1;
+    expect(sheepPrice(s)).toBe(sell);
+    expect(sheepBuyPrice(s)).toBe(buy);
+  });
+
+  it('аксакалы: помощь рода с 10🤝 и на 3🐑 больше', () => {
+    const s = at('zhetim', { bedel: 10 });
+    const kin = ACTS.find((a) => a.id === 'kin')!;
+    expect(actState(s, kin).ok).toBe(false);
+    s.paths.ru = 1;
+    expect(actState(s, kin).ok).toBe(true);
+    expect(doAct(s, 'kin').sheep - s.sheep).toBe(kinHelp(s) + 3);
+    const m = at('mirza', { bedel: 20 });
+    m.paths.ru = 0;
+    expect(doAct(m, 'kin').sheep - m.sheep).toBe(kinHelp(m));
+  });
+
+  it('бий решает свои споры даром', () => {
+    const s = at('zhetim', { sheep: 10, horses: 3 });
+    s.paths.ru = 2;
+    const c = eventById('thief').choices[1];
+    expect(c.why?.({ ...s, sheep: 0 }) ?? null).toBeNull();
+    const t = structuredClone(s);
+    c.apply(t);
+    expect(t.sheep).toBe(10);
+  });
+});

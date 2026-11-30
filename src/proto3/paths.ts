@@ -1,6 +1,6 @@
 // Пути развития: во что вкладываешься. Правило: на верхнем уровне этого модуля
 // не вызывать функции из sim.ts (модули ссылаются друг на друга) — только внутри функций.
-import { STARTS, type Act, type Obj, type State } from './sim';
+import { STARTS, season, type Act, type Obj, type State } from './sim';
 
 export type PathId = 'otara' | 'tabun' | 'sauda' | 'ru';
 export const PATH_IDS: PathId[] = ['otara', 'tabun', 'sauda', 'ru'];
@@ -100,3 +100,23 @@ export const PATH_ACTS: Act[] = (Object.keys(PATHS) as PathId[]).map((p) => ({
     s.paths[p] = pathLevel(s, p) + 1;
   },
 }));
+
+/** кошма (Отара 3): зимой одна рука занята */
+export const winterBusy = (s: State) => (pathLevel(s, 'otara') >= 3 ? 1 : 0);
+
+/** доход уровней путей за сезон */
+export function pathSeasonIncome(s: State, add: (icon: string, text: string, n?: number) => void): void {
+  const se = season(s);
+  if (se === 3 && pathLevel(s, 'otara') >= 3) {
+    const n = Math.floor(s.sheep / 10) * 3;
+    if (n) { s.silver += n; add('🧶', 'кошма продана', n); }
+  }
+  if (se === 1 && pathLevel(s, 'tabun') >= 3) {
+    const n = Math.floor(s.horses / 2);
+    s.silver += n; s.bedel += 2;
+    add('🥛', 'кумыс (+2🤝)', n);
+  }
+  if (pathLevel(s, 'sauda') >= 3) { s.silver += 4; add('🏪', 'лавка на базаре', 4); }
+  if (se === 2 && pathLevel(s, 'ru') >= 2) { s.silver += 6; s.bedel += 2; add('⚖️', 'суд бия (+2🤝)', 6); }
+  if (se === 0 && pathLevel(s, 'ru') >= 3) { s.sheep += 5; s.bedel += 3; add('👴', 'старшина: дары соседей (+3🤝)', 5); }
+}

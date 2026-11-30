@@ -1,5 +1,5 @@
 // Прототип 3: герой на фоне своего аула. Сезон = событие → дела кликом по сцене → итог.
-import { PATH_ACTS, pathsWorth, type PathId } from './paths';
+import { PATH_ACTS, pathSeasonIncome, pathsWorth, winterBusy, type PathId } from './paths';
 
 export type Season = 0 | 1 | 2 | 3;
 export const SEASONS = ['Весна', 'Лето', 'Осень', 'Зима'] as const;
@@ -232,8 +232,9 @@ export interface Act {
   apply(s: State): void;
 }
 
-export function lambsExpected(s: State, lambing = s.done.includes('lambing')): number {
-  const rate = 0.75 + (s.paths.otara >= 1 ? 0.2 : 0) + (lambing ? 0.35 : 0) - (s.mods.ice ?? 0);
+/** приплод идёт сам; баран-производитель (Отара 1) добавляет */
+export function lambsExpected(s: State): number {
+  const rate = 0.9 + (s.paths.otara >= 1 ? 0.3 : 0) - (s.mods.ice ?? 0);
   return Math.max(0, round(s.sheep * rate * (0.6 + 0.6 * s.fat)));
 }
 const hayYield = (s: State) => round((season(s) === 1 ? 30 : 14) * s.grass);
@@ -242,15 +243,14 @@ export const hayNeed = (s: State, zhut = false) =>
   Math.max(0, flock(s) - round(flock(s) * (zhut ? 0.05 : clamp(0.35 * s.grass, 0.2, 0.45))));
 /** приметы обещают лютую зиму */
 export const omenZhut = (s: State) => s.omen.includes('лютой');
-export const shearSilver = (s: State) => round(s.sheep * 0.3);
-const kinHelp = (s: State) => 3 + Math.floor(s.bedel / 5);
+/** тонкорунная порода (Отара 2) — стрижка вдвое дороже */
+export const shearSilver = (s: State) => round(s.sheep * 0.3) * (s.paths.otara >= 2 ? 2 : 1);
+export const kinHelp = (s: State) => 3 + Math.floor(s.bedel / 5);
+/** аксакалы слушают (Род 1): помощь больше и с меньшего уважения */
+const kinNeed = (s: State) => (s.paths.ru >= 1 ? 10 : 15);
+const kinGives = (s: State) => kinHelp(s) + (s.paths.ru >= 1 ? 3 : 0);
 
 export const ACTS: Act[] = [
-  {
-    id: 'lambing', obj: 'herd', name: 'Принимать окот', seasons: [0], dela: 1,
-    hint: (s) => `+${lambsExpected(s, true) - lambsExpected(s, false)} ягнят`,
-    apply: () => {},
-  },
   {
     id: 'shear', obj: 'herd', name: 'Стричь шерсть', seasons: [0, 2], dela: 1,
     why: (s) => (s.sheep < 5 ? 'мало овец' : null),
@@ -261,12 +261,6 @@ export const ACTS: Act[] = [
     id: 'jailau', obj: 'herd', name: 'Гнать на дальний жайляу', seasons: [1], dela: 1,
     why: (s) => (s.horses < 1 ? 'нужен конь' : null),
     hint: () => 'жир ++ · волки ×1.5',
-    apply: () => {},
-  },
-  {
-    id: 'foals', obj: 'horses', name: 'Случка табуна', seasons: [0], dela: 1,
-    why: (s) => (s.horses < 2 ? 'нужно 2🐎' : null),
-    hint: (s) => `+${foalsExpected(s, true) - foalsExpected(s, false)}🐎 жеребят`,
     apply: () => {},
   },
   {
@@ -331,9 +325,9 @@ export const ACTS: Act[] = [
   },
   {
     id: 'kin', obj: 'family', name: 'Просить помощи у рода', seasons: [0, 1, 2, 3], dela: 0,
-    why: (s) => (s.bedel < 15 ? 'нужно 15🤝' : (s.flags.kinYear ?? 0) === year(s) ? 'уже просил в этом году' : null),
-    hint: (s) => `+${kinHelp(s) + (s.start === 'mirza' ? 4 : 0)}🐑 · −6🤝`,
-    apply: (s) => { s.sheep += kinHelp(s) + (s.start === 'mirza' ? 4 : 0); s.bedel -= 6; s.flags.kinYear = year(s); },
+    why: (s) => (s.bedel < kinNeed(s) ? `нужно ${kinNeed(s)}🤝` : (s.flags.kinYear ?? 0) === year(s) ? 'уже просил в этом году' : null),
+    hint: (s) => `+${kinGives(s)}🐑 · −6🤝`,
+    apply: (s) => { s.sheep += kinGives(s); s.bedel -= 6; s.flags.kinYear = year(s); },
   },
   {
     id: 'bazaar', obj: 'bazaar', name: 'Ехать на базар', seasons: [0, 1, 2, 3], dela: 1,
@@ -345,10 +339,11 @@ export const ACTS: Act[] = [
 
 export const actName = (s: State, a: Act) => (typeof a.name === 'function' ? a.name(s) : a.name);
 
-export function foalsExpected(s: State, mating = s.done.includes('foals')): number {
-  const n = Math.floor(s.horses * (mating ? 0.4 : 0.15) * (s.start === 'zhylqy' ? 1.5 : 1));
-  // при случке пара коней даёт хотя бы одного жеребёнка
-  return mating && s.horses >= 2 ? Math.max(1, n) : n;
+/** жеребята идут сами; наставник (Табун 1) — вдвое больше, и пара коней даёт хотя бы одного */
+export function foalsExpected(s: State): number {
+  const tabun = s.paths.tabun >= 1;
+  const n = Math.floor(s.horses * (tabun ? 0.4 : 0.2));
+  return tabun && s.horses >= 2 ? Math.max(1, n) : n;
 }
 
 export function actState(s: State, a: Act): { ok: boolean; why: string | null } {
@@ -385,11 +380,17 @@ export function riskIfMore(s: State): { sheep: number; horses: number } {
 }
 
 // ---------- базар ----------
-export function sheepPrice(s: State): number {
+function basePrice(s: State): number {
   const se = season(s);
   if (se === 2) return 4 + round(s.fat * 2) + (s.mods.boom ?? 0);
   return [5, 4, 4, 3][se] + (s.mods.boom ?? 0);
 }
+/** знакомство с Әлімом (Торговля 1) — на 1🪙 лучше, пока он не в обиде */
+export const alimBonus = (s: State) => (s.paths.sauda >= 1 && s.rel.alim >= 0 ? 1 : 0);
+/** цена продажи овцы */
+export const sheepPrice = (s: State) => basePrice(s) + alimBonus(s);
+/** цена покупки овцы */
+export const sheepBuyPrice = (s: State) => basePrice(s) + 1 - alimBonus(s);
 export const horsePrice = (s: State) => (s.start === 'zhylqy' ? 22 : 18);
 export const hayPrice = (s: State) => [10, 6, 8, 16][season(s)] + (s.mods.hayUp ?? 0);
 /** перекупщик берёт сено дешевле, чем продаёт */
@@ -400,7 +401,7 @@ export type Trade = 'sellSheep' | 'buySheep' | 'sellHorse' | 'buyHorse' | 'buyHa
 export function tradeWhy(s: State, t: Trade, n = 1): string | null {
   switch (t) {
     case 'sellSheep': return s.sheep >= n ? null : 'нет овец';
-    case 'buySheep': return s.silver >= (sheepPrice(s) + 1) * n ? null : 'мало 🪙';
+    case 'buySheep': return s.silver >= sheepBuyPrice(s) * n ? null : 'мало 🪙';
     case 'sellHorse': return s.horses >= 1 ? null : 'нет коней';
     case 'buyHorse': return s.silver >= horsePrice(s) + 6 ? null : 'мало 🪙';
     case 'buyHay': return s.silver >= hayPrice(s) ? null : 'мало 🪙';
@@ -416,7 +417,7 @@ export function trade(s0: State, t: Trade, n = 1): State {
   const s = structuredClone(s0);
   switch (t) {
     case 'sellSheep': s.sheep -= n; s.silver += sheepPrice(s) * n; break;
-    case 'buySheep': s.sheep += n; s.silver -= (sheepPrice(s) + 1) * n; break;
+    case 'buySheep': s.sheep += n; s.silver -= sheepBuyPrice(s) * n; break;
     case 'sellHorse': s.horses--; s.silver += horsePrice(s); break;
     case 'buyHorse': s.horses++; s.silver -= horsePrice(s) + 6; break;
     case 'buyHay': s.hay += HAY_PACK; s.silver -= hayPrice(s); break;
@@ -491,6 +492,8 @@ export function endSeason(s0: State): State {
   const rep: Line[] = [];
   const add = (icon: string, text: string, n?: number) => rep.push({ icon, text, n });
   const f = flock(s);
+  // доход путей — от того, что было в начале сезона
+  pathSeasonIncome(s, add);
 
   // без присмотра
   const st = strays(s, hands(s) - s.used);
@@ -561,7 +564,8 @@ export function nextSeason(s0: State): State {
     return s;
   }
   s.turn++;
-  s.used = 0;
+  // кошма (Отара 3): одна рука зимой валяет войлок
+  s.used = season(s) === 3 ? Math.min(hands(s), winterBusy(s)) : 0;
   s.done = [];
   s.mods = {};
   // итог прошлого сезона остаётся на экране до следующего
@@ -578,7 +582,11 @@ export function nextSeason(s0: State): State {
 }
 
 // ---------- события ----------
-export interface Choice { label: string; why?: (s: State) => string | null; apply: (s: State) => string }
+export interface Choice { label: string | ((s: State) => string); why?: (s: State) => string | null; apply: (s: State) => string }
+export const choiceLabel = (s: State, c: Choice) => (typeof c.label === 'function' ? c.label(s) : c.label);
+/** к бию: 3🐑 подарка, а если ты сам бий (Род 2) — даром */
+const biCost = (s: State) => (s.paths.ru >= 2 ? 0 : 3);
+const biLabel = (s: State) => (biCost(s) ? 'К бию (−3🐑)' : 'К бию (ты сам бий)');
 export interface Ev {
   id: string;
   icon: string;
@@ -672,7 +680,7 @@ export const EVENTS: Ev[] = [
     urgent: true,
     choices: [
       { label: 'Стерпеть', apply: (s) => { const n = lose(s, 6); return `−${n}🐑`; } },
-      { label: 'К бию (−3🐑)', why: need(3, '🐑', (s) => s.sheep), apply: (s) => { s.sheep -= 3; delete s.flags.esimAngry; return 'Бий рассудил: мир.'; } },
+      { label: biLabel, why: (s) => need(biCost(s), '🐑', (x) => x.sheep)(s), apply: (s) => { s.sheep -= biCost(s); delete s.flags.esimAngry; return 'Бий рассудил: мир.'; } },
     ],
   },
   // ----- сюжет: долг (сын бая) -----
@@ -711,7 +719,7 @@ export const EVENTS: Ev[] = [
         label: 'Догнать (1 рука)', why: (s) => (s.used >= hands(s) ? 'нет рук' : null),
         apply: (s) => { s.used++; if (chance(s, s.start === 'zhylqy' ? 0.8 : 0.6)) { s.bedel += 3; return 'Догнал и вернул. +3🤝'; } s.horses--; return 'Ушли. −1🐎'; },
       },
-      { label: 'К бию (−3🐑)', why: need(3, '🐑', (s) => s.sheep), apply: (s) => { s.sheep -= 3; return 'Бий вернул коня.'; } },
+      { label: biLabel, why: (s) => need(biCost(s), '🐑', (x) => x.sheep)(s), apply: (s) => { s.sheep -= biCost(s); return 'Бий вернул коня.'; } },
       { label: 'Ответная барымта', apply: (s) => { s.flags.feud = s.turn; if (chance(s, 0.5)) return 'Вернул своего. Тілеу затаил злобу.'; s.horses--; return 'Не вышло. −1🐎. Вражда.'; } },
     ],
   },
@@ -971,7 +979,7 @@ export function choose(s0: State, i: number): State {
   const c = e.choices[i];
   if (c.why?.(s)) return s0;
   s.eventResult = c.apply(s);
-  note(s, `${tag(s)} | ${e.title}: «${c.label}» → ${s.eventResult}`);
+  note(s, `${tag(s)} | ${e.title}: «${choiceLabel(s0, c)}» → ${s.eventResult}`);
   s.flags['ev_' + e.id] = s.turn;
   s.recent = [e.id, ...s.recent].slice(0, 4);
   s.bedel = Math.max(0, s.bedel);
