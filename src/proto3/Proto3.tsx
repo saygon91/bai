@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
-  ACTS, FREE_HORSES, GOAL, HAY_PACK, DOG_PRICE, RAM_PRICE, SEASONS, STARTS, TITLES, YEARS, YURT,
+  ACTS, DOG_CAP, DOG_WOLF, FREE_HORSES, GOAL, HAY_PACK, DOG_PRICE, RAM_PRICE, SEASONS, STARTS, TITLES, YEARS, YURT,
   actState, bazaarOpen, choose, doAct, endSeason, eventById, grassText, hayPrice, haySellPrice, herdInfo, horsesPerHerder, horsePrice, newGame, nextSeason,
-  ramGain, riskIfMore, season, estate, sheepPrice, title, toAct, trade, toiBase, tradeWhy, value, winterForecast, year,
+  ramGain, riskIfMore, season, estate, sheepPrice, title, toAct, trade, raidChance, toiBase, tradeWhy, wolfForecast, value, winterForecast, year,
   type Obj, type StartId, type State, type Trade,
 } from './sim';
 import { Person, Scene, SPOT, type Fx } from './Scene';
@@ -67,6 +67,7 @@ export function Proto3() {
         {s.phase === 'act' && (
           <>
             <Hands s={s} />
+            <Wolves s={s} />
             <Winter s={s} />
             {sel ? <Panel s={s} obj={sel} set={setS} act={act} /> : <p className="p3-tip">Нажми на юрту, отару, табун, семью, степь или базар. Цифра на значке — сколько там дел.</p>}
             <button type="button" className="p3-go" onClick={() => setS(endSeason(s))}>
@@ -130,6 +131,18 @@ function Hands({ s }: { s: State }) {
   );
 }
 
+function Wolves({ s }: { s: State }) {
+  if (!s.wolves && !s.mods.wolfFree) return null;
+  const n = wolfForecast(s);
+  const raid = raidChance(s);
+  return (
+    <p className={`p3-line${raid >= 0.24 ? ' warn' : ''}`} title="Дозор режет потери от волков втрое и не даёт стае напасть ночью. Собаки тоже помогают.">
+      🐺 Волков рядом: {s.wolves} · унесут ~{n}🐑
+      {raid > 0 ? <> · <b>ночной набег: {Math.round(raid * 100)}%</b> (−10% отары) — поставь дозор</> : s.done.includes('guard') ? ' · дозор стоит' : ''}
+    </p>
+  );
+}
+
 function Winter({ s }: { s: State }) {
   const se = season(s);
   if (se === 0) return <p className="p3-line">🌱 Весна: {grassText(s)}</p>;
@@ -171,6 +184,10 @@ function Panel({ s, obj, set, act }: { s: State; obj: Obj; set(s: State): void; 
             <b>Жир</b> — упитанность отары. Нагуливают летом, на дальнем жайляу втрое быстрее. Жирные овцы
             осенью дороже на базаре и легче переносят зиму. Кого зимой хватило сена, те весной приносят больше ягнят.
           </p>
+          <p className="p3-explain">
+            <b>Собаки</b> (тобеты, на базаре по {DOG_PRICE}🪙) — пастухи, которым не нужна рука: каждая пасёт ещё {DOG_CAP} овец
+            и отгоняет волков, потери от них на {Math.round(DOG_WOLF * 100)}% меньше. Сейчас собак {s.dogs} из 3.
+          </p>
         </>
       )}
       <div className="p3-acts">
@@ -207,7 +224,10 @@ function Bazaar({ s, set }: { s: State; set(s: State): void }) {
       <div><span>🐑 {sheepPrice(s)}🪙</span>{b('sellSheep', '−1')}{b('sellSheep', '−5', 5)}{b('buySheep', `+1 · ${sheepPrice(s) + 1}🪙`)}{b('buySheep', '+5', 5)}</div>
       <div><span>🐎 {horsePrice(s)}🪙</span>{b('sellHorse', '−1')}{b('buyHorse', `+1 · ${horsePrice(s) + 6}🪙`)}</div>
       <div><span>🌾 {hayPrice(s)}🪙</span>{b('buyHay', `+${HAY_PACK}🌾`)}{b('sellHay', `−${HAY_PACK}🌾 · +${haySellPrice(s)}🪙`)}</div>
-      <div><span>🐕 {DOG_PRICE}🪙</span>{b('buyDog', '+1 собака')}</div>
+      <div>
+        <span>🐕 {DOG_PRICE}🪙</span>{b('buyDog', '+1 тобет')}
+        <small className="muted">каждый пасёт ещё {DOG_CAP} овец и отгоняет волков (−{Math.round(DOG_WOLF * 100)}%) · у тебя {s.dogs}/3</small>
+      </div>
       <div>
         <span>🐏 {s.breed < 2 ? `${RAM_PRICE[s.breed]}🪙` : '—'}</span>{b('buyRam', 'породистый баран')}
         <small className="muted">{s.breed < 2 ? `каждую весну ягнят +20% (сейчас это +${ramGain(s)} в год)` : 'порода лучшая'}</small>

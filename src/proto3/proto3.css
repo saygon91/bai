@@ -36,6 +36,7 @@ h3 { font-size: 20px; color: #a3271f; }
 .p3-dots i.on { background: #a3271f; }
 .p3-line, .p3-tip { margin: 0; font-size: 14px; color: #5b4a35; }
 .p3-line i { color: #8a6a2e; }
+.p3-line.warn { color: #a3271f; }
 .p3-panel { background: #fbf6ec; border: 2px solid #d8c7a4; border-radius: 14px; padding: 12px 14px; display: grid; gap: 8px; }
 .p3-people { margin: 0; font-size: 14px; color: #5b4a35; }
 .p3-acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
@@ -109,3 +110,19 @@ h3 { font-size: 20px; color: #a3271f; }
 .p3-goalbtn { background: none; border: 0; color: #f4ead8; padding: 0; text-decoration: underline dotted; }
 .p3-worth { flex-basis: 100%; background: #3a3128; border-radius: 10px; padding: 8px 12px; display: grid; gap: 4px; font-size: 14px; cursor: pointer; }
 .p3-worth small { color: #cbbfa8; }
+
+/* сцена: облака, птицы, дым, флаг, ковыль, стая */
+.p3-cloud { animation: p3cloud 26s ease-in-out infinite alternate; }
+@keyframes p3cloud { from { translate: -30px 0; } to { translate: 40px 0; } }
+.p3-bird { animation: p3bird 9s ease-in-out infinite alternate; }
+@keyframes p3bird { to { translate: 60px -14px; } }
+.p3-smoke circle { animation: p3smoke 3.6s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes p3smoke { from { translate: 0 6px; opacity: .55; scale: .6; } to { translate: 6px -26px; opacity: 0; scale: 1.4; } }
+.p3-flag { animation: p3flag 1.4s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: left center; }
+@keyframes p3flag { to { scale: 1 .7; } }
+.p3-grass { animation: p3sway 3s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: bottom; }
+@keyframes p3sway { to { rotate: 6deg; } }
+.p3-pack { transition: transform 1.2s ease; }
+@media (prefers-reduced-motion: reduce) {
+  .p3-cloud, .p3-bird, .p3-smoke circle, .p3-flag, .p3-grass, .p3-wolf, .p3-stray { animation: none; }
+}

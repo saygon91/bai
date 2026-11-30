@@ -141,7 +141,7 @@ export const baseCap = (s: State) => (s.start === 'zhetim' ? 50 : 40);
 export function capacity(s: State, h: number): number {
   if (h <= 0) return 10 + s.dogs * 10; // малую отару пасут у юрты дети и старики
   const mounted = s.horses >= h;
-  return h * (baseCap(s) + (mounted ? 30 : 0)) + s.dogs * 15;
+  return h * (baseCap(s) + (mounted ? 30 : 0)) + s.dogs * DOG_CAP;
 }
 export function herdersNeeded(s: State): number {
   const f = flock(s);
@@ -272,7 +272,7 @@ export const ACTS: Act[] = [
   },
   {
     id: 'guard', obj: 'steppe', name: 'Стеречь от волков', seasons: [0, 1, 2, 3], dela: 1,
-    hint: () => 'волки −70%',
+    hint: (s) => (s.wolves ? `волки −70% · без набега` : 'волков нет'),
     apply: () => {},
   },
   {
@@ -436,6 +436,27 @@ export function winterForecast(s: State): WinterForecast {
   return { need: flock(s), pasture: n.pasture, hay: s.hay, hungry: n.hungry, die: n.die, dieZhut: z.die };
 }
 
+// ---------- волки и собаки ----------
+/** собака: пасёт ещё 15 овец, волки берут на 22% меньше */
+export const DOG_CAP = 15;
+export const DOG_WOLF = 0.22;
+/** доля отары, которую волки уносят за сезон */
+export function wolfRate(s: State): number {
+  if (s.mods.wolfFree) return 0;
+  let k = 0.022 * (s.wolves + 0.5) * (1 - DOG_WOLF * s.dogs);
+  if (season(s) === 3) k *= 1.6 * (1 - 0.35 * s.qora);
+  if (s.done.includes('jailau')) k *= 1.5;
+  if (s.done.includes('guard')) k *= 0.3;
+  return k;
+}
+/** шанс ночного набега: стая из 2+ волков, никто не стережёт */
+export function raidChance(s: State): number {
+  if (s.mods.wolfFree || s.done.includes('guard') || s.wolves < 2) return 0;
+  return 0.12 * s.wolves * (1 - DOG_WOLF * s.dogs);
+}
+/** сколько унесут волки в этом сезоне — без набега и в среднем */
+export const wolfForecast = (s: State) => round(flock(s) * wolfRate(s));
+
 // ---------- конец сезона ----------
 function lose(s: State, n: number): number {
   // потери делятся между своими и сауном
@@ -474,13 +495,13 @@ export function endSeason(s0: State): State {
     if (n) { s.horses -= n; add('🐎', 'кони без табунщика ушли в степь', -n); }
   }
   // волки
-  let wolfK = 0.012 * (s.wolves + 0.5) * (1 - 0.22 * s.dogs);
-  if (se === 3) wolfK *= 1.6 * (1 - 0.35 * s.qora);
-  if (s.done.includes('jailau')) wolfK *= 1.5;
-  if (s.done.includes('guard')) wolfK *= 0.3;
-  if (s.mods.wolfFree) wolfK = 0;
-  const wolfLoss = round(flock(s) * wolfK * (0.6 + rnd(s) * 0.8));
+  const wolfLoss = round(flock(s) * wolfRate(s) * (0.6 + rnd(s) * 0.8));
   if (wolfLoss) add('🐺', 'волки', -lose(s, wolfLoss));
+  // ночной набег стаи: только если никто не стережёт
+  if (raidChance(s) > 0 && chance(s, raidChance(s))) {
+    const n = lose(s, round(flock(s) * 0.1 * (1 - 0.25 * s.dogs)));
+    if (n) add('🐺', 'ночной набег стаи', -n);
+  }
 
   if (se === 0) {
     const lambs = round(lambsExpected(s) * (0.9 + rnd(s) * 0.2));
@@ -734,7 +755,7 @@ export const EVENTS: Ev[] = [
     choices: [
       { label: 'Капкан (−4🪙)', why: need(4, '🪙', (s) => s.silver), apply: (s) => { s.silver -= 4; s.wolves = 0; if (chance(s, 0.5)) { s.silver += 8; return 'Попался волк! Шкура +8🪙'; } return 'Волки ушли.'; } },
       { label: 'Облава с соседями', why: need(12, '🤝', (s) => s.bedel), apply: (s) => { s.wolves = 0; s.mods.wolfFree = 1; s.bedel += 2; return 'Стаю разогнали. Этот сезон без волков.'; } },
-      { label: 'Авось', apply: (s) => { s.wolves = Math.min(3, s.wolves + 2); return 'Волков стало больше.'; } },
+      { label: 'Авось', apply: (s) => { s.wolves = Math.min(3, s.wolves + 2); return `Волков стало ${s.wolves}. Без дозора жди ночного набега.`; } },
     ],
   },
   {
@@ -791,7 +812,7 @@ export const EVENTS: Ev[] = [
     choices: [
       { label: 'Облава с родом', why: need(15, '🤝', (s) => s.bedel), apply: (s) => { s.mods.wolfFree = 1; s.silver += 10; return 'Шкуры +10🪙, волков нет.'; } },
       { label: 'Собаки справятся', why: need(2, '🐕', (s) => s.dogs), apply: (s) => { s.wolves = 1; return 'Собаки отогнали.'; } },
-      { label: 'Будем ждать', apply: (s) => { s.wolves = 3; return 'Волки ходят вокруг.'; } },
+      { label: 'Будем ждать', apply: (s) => { s.wolves = 3; return 'Стая кружит у аула. Без дозора жди ночного набега.'; } },
     ],
   },
   // ----- удача и выбор -----
