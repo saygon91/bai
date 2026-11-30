@@ -6,6 +6,7 @@ import {
   type Obj, type StartId, type State, type Trade,
 } from './sim';
 import { Person, Scene, SPOT, type Fx } from './Scene';
+import { PATHS, PATH_IDS, betChance, pathLevel, pathsWorth, type Bet, type PathId } from './paths';
 
 const KEY = 'bai-proto3';
 const OBJ_NAME: Record<Obj, string> = { herd: 'Отара', horses: 'Табун', yurt: 'Юрта', family: 'Семья', steppe: 'Степь', bazaar: 'Базар' };
@@ -58,6 +59,7 @@ export function Proto3() {
       <TopBar s={s} onRestart={() => window.confirm('Начать заново с выбора героя?') && setS(null)} />
       <main className="p3-main">
         <Calendar s={s} />
+        <PathStrip s={s} />
         <div className="p3-stage">
           <Scene s={s} sel={sel} badges={badges} onPick={(o) => setSel(sel === o ? null : o)} fx={fx} />
           {s.phase === 'event' && <EventCard s={s} onChoose={(i) => setS(choose(s, i))} onGo={() => setS(toAct(s))} />}
@@ -67,6 +69,7 @@ export function Proto3() {
           <>
             <Hands s={s} />
             <Wolves s={s} />
+            <Bets s={s} />
             <Winter s={s} />
             {sel ? <Panel s={s} obj={sel} set={setS} act={act} /> : <p className="p3-tip">Нажми на юрту, отару, табун, семью, степь или базар. Цифра на значке — сколько там дел.</p>}
             <button type="button" className="p3-go" onClick={() => setS(endSeason(s))}>
@@ -103,8 +106,8 @@ function TopBar({ s, onRestart }: { s: State; onRestart(): void }) {
       </div>
       {open && (
         <div className="p3-worth" onClick={() => setOpen(false)}>
-          <b>Богатство {v}</b> = овцы {s.sheep} + кони {s.horses}×5 = {s.horses * 5} + серебро {s.silver}÷6 = {Math.floor(s.silver / 6)} + хозяйство {estate(s)}{s.atak ? <> + слава тоя {s.atak}</> : null}
-          <small>Хозяйство — сколько вложено в юрту, кору, породу, собак и беркута. Осенью {YEARS}-го года — итоговый той:
+          <b>Богатство {v}</b> = овцы {s.sheep} + кони {s.horses}×5 = {s.horses * 5} + серебро {s.silver}÷6 = {Math.floor(s.silver / 6)} + хозяйство {estate(s) - pathsWorth(s)} + пути {pathsWorth(s)}{s.atak ? <> + слава тоя {s.atak}</> : null}
+          <small>Хозяйство — сколько вложено в юрту, кору, собак и беркута; пути — сколько вложено в уровни путей. Осенью {YEARS}-го года — итоговый той:
           жир отары, юрта и уважение дадут славу (сейчас было бы {toiBase(s)}, большой той — вдвое). Звания: {TITLES.map((x) => `${x.name} от ${x.from}`).join(' · ')}. Цель за {YEARS} года — Бай, {GOAL}.</small>
         </div>
       )}
@@ -156,11 +159,13 @@ function Winter({ s }: { s: State }) {
 
 function Panel({ s, obj, set, act }: { s: State; obj: Obj; set(s: State): void; act(id: string): void }) {
   const se = season(s);
-  const acts = ACTS.filter((a) => a.obj === obj && a.seasons.includes(se));
+  // пройденный путь не показываем
+  const acts = ACTS.filter((a) => a.obj === obj && a.seasons.includes(se) && !(a.id.startsWith('up_') && a.why?.(s) === 'путь пройден'));
   const risk = riskIfMore(s);
   return (
     <section className="p3-panel">
       <h3>{OBJ_NAME[obj]}</h3>
+      <PathBlock s={s} obj={obj} />
       {obj === 'family' && (
         <p className="p3-people">
           {s.people.map((p) => p.name).join(' · ')}
@@ -338,9 +343,9 @@ function CopyJournal({ s }: { s: State }) {
 }
 
 const CAL = [
-  ['🐑 окот', '🐎 жеребята', '✂️ стрижка'],
-  ['🥩 нагул жира', '🌾 сенокос', '⛰ жайляу'],
-  ['🌾 сенокос', '🪙 жирные дороже', '💍 сватовство'],
+  ['🐑 окот сам', '🐎 жеребята сами', '✂️ стрижка', '🏇 запись на байгу'],
+  ['🥩 нагул жира', '🌾 сенокос', '⛰ жайляу', '🏇 тренировка'],
+  ['🌾 сенокос', '🪙 жирные дороже', '🏇 байга', '⚖️ суд бия'],
   ['❄️ едят сено', '🐺 волки злее', '🦊 охота'],
 ];
 /** что когда происходит в году — чтобы не запоминать */
@@ -355,5 +360,62 @@ function Calendar({ s }: { s: State }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+const PATH_ICON: Record<PathId, string> = { otara: '🐑', tabun: '🐎', sauda: '🐫', ru: '👴' };
+const BET_PATH: Record<Bet['id'], PathId> = { caravan: 'sauda', baiga: 'tabun', zimovye: 'ru' };
+
+/** путь этого объекта: где ты сейчас и с кем испортил отношения */
+function PathBlock({ s, obj }: { s: State; obj: Obj }) {
+  const p = PATH_IDS.find((x) => PATHS[x].obj === obj);
+  if (!p) return null;
+  const lv = pathLevel(s, p);
+  const got = PATHS[p].levels.slice(0, lv);
+  const warn =
+    p === 'sauda' && s.rel.alim < 0 ? 'Әлім в обиде: скидки на базаре нет.' :
+    p === 'ru' && s.rel.aksakal < 0 ? 'Аксакалы в обиде: помощи рода нет.' :
+    p === 'tabun' && s.rel.tileu < 0 ? 'Тілеу злится: конокрады приходят вдвое чаще.' : null;
+  return (
+    <div className="p3-path">
+      <b>Путь «{PATHS[p].name}»</b> <span className="p3-pdots">{[0, 1, 2].map((i) => <i key={i} className={i < lv ? 'on' : ''} />)}</span>
+      {got.length ? <small>{got.map((l) => `${l.name}: ${l.text}`).join(' · ')}</small> : <small>Ещё не вкладывался. Первый уровень — делом ниже.</small>}
+      {warn && <small className="warn">⚠ {warn}</small>}
+    </div>
+  );
+}
+
+/** четыре пути: где ты в каждом */
+function PathStrip({ s }: { s: State }) {
+  return (
+    <ul className="p3-paths" aria-label="Пути развития">
+      {PATH_IDS.map((p) => (
+        <li key={p} className={pathLevel(s, p) ? 'has' : ''}>
+          <span>{PATH_ICON[p]} {PATHS[p].name}</span>
+          <span className="p3-pdots">{[0, 1, 2].map((i) => <i key={i} className={i < pathLevel(s, p) ? 'on' : ''} />)}</span>
+          {s.bets.some((b) => BET_PATH[b.id] === p) && <em title="ставка идёт">⏳</em>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const when = (n: number) => (n <= 0 ? 'в конце этого сезона' : n === 1 ? 'через сезон' : `через ${n} сезона`);
+
+/** ставки в ожидании итога */
+function Bets({ s }: { s: State }) {
+  if (!s.bets.length) return null;
+  return (
+    <>
+      {s.bets.map((b, i) => {
+        const p = Math.round(betChance(s, b) * 100);
+        const left = b.due - s.turn;
+        const txt =
+          b.id === 'caravan' ? `🐫 Караван вернётся ${when(left)} · шанс ${p}%` :
+          b.id === 'baiga' ? `🏇 Большая байга ${when(left)} · шанс ${p}%${season(s) === 1 && !s.flags.trained ? ' · тренировка летом даст +10%' : ''}` :
+          `⚖️ Съезд биев решит ${when(left)} · шанс ${p}%`;
+        return <p key={i} className="p3-line">{txt}</p>;
+      })}
+    </>
   );
 }

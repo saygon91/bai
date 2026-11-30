@@ -627,7 +627,7 @@ export const EVENTS: Ev[] = [
       {
         label: `Большой той с байгой (−${TOI_BIG.sheep}🐑 −${TOI_BIG.horses}🐎)`,
         why: (s) => (s.sheep < TOI_BIG.sheep ? `нужно ${TOI_BIG.sheep}🐑` : s.horses < TOI_BIG.horses ? 'нужен конь' : null),
-        apply: (s) => { s.sheep -= TOI_BIG.sheep; s.horses -= TOI_BIG.horses; s.atak = toiBase(s) * 2; s.bedel += 5; return `О тое говорит вся степь. Слава +${s.atak}`; },
+        apply: (s) => { s.sheep -= TOI_BIG.sheep; s.horses -= TOI_BIG.horses; s.atak = toiBase(s) * 2; s.bedel += 5; s.rel.aksakal = Math.max(0, s.rel.aksakal); return `О тое говорит вся степь, аксакалы довольны. Слава +${s.atak}`; },
       },
       {
         label: `Скромный той (−${TOI_SMALL.sheep}🐑)`, why: need(TOI_SMALL.sheep, '🐑', (s) => s.sheep),

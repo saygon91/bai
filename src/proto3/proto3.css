@@ -126,3 +126,19 @@ h3 { font-size: 20px; color: #a3271f; }
 @media (prefers-reduced-motion: reduce) {
   .p3-cloud, .p3-bird, .p3-smoke circle, .p3-flag, .p3-grass, .p3-wolf, .p3-stray { animation: none; }
 }
+
+/* пути развития */
+.p3-paths { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.p3-paths li { display: flex; align-items: center; gap: 6px; justify-content: space-between; padding: 4px 10px; border: 1px solid #d8c7a4; border-radius: 10px; font-size: 13px; color: #8a7a62; background: #fbf6ec; }
+.p3-paths li.has { color: #2a2218; border-color: #b08a4a; }
+.p3-paths em { font-style: normal; }
+.p3-pdots { display: inline-flex; gap: 3px; }
+.p3-pdots i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid #a3271f; display: inline-block; }
+.p3-pdots i.on { background: #a3271f; }
+.p3-path { display: grid; gap: 3px; padding: 8px 10px; background: #f3ead8; border-radius: 10px; }
+.p3-path small { color: #5b4a35; }
+.p3-path small.warn { color: #a3271f; }
+@media (max-width: 640px) { .p3-paths { grid-template-columns: repeat(2, 1fr); } }
+.p3-caravan { animation: p3caravan 14s linear infinite; }
+@keyframes p3caravan { from { translate: 0 0; } to { translate: 160px -6px; opacity: .2; } }
+@media (prefers-reduced-motion: reduce) { .p3-caravan { animation: none; } }

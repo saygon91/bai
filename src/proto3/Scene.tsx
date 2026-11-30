@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { herdInfo, jobs, raidChance, season, type Obj, type State } from './sim';
+import { hasBet, pathLevel } from './paths';
 
 const SKY: [string, string][] = [
   ['#bcd9e2', '#f1ead9'],
@@ -130,7 +131,7 @@ function Sheep({ x, y, grey, fat = 0.5, flip }: { x: number; y: number; grey?: b
 }
 
 const HORSE_COAT = ['#7a4a2a', '#5a3a22', '#a0652f', '#3a2a22', '#b9a58a', '#8c5a33'];
-function Horse({ x, y, flip, i = 0 }: { x: number; y: number; flip?: boolean; i?: number }) {
+function Horse({ x, y, flip, i = 0, blanket }: { x: number; y: number; flip?: boolean; i?: number; blanket?: boolean }) {
   const c = HORSE_COAT[i % HORSE_COAT.length];
   const dark = '#22160e';
   return (
@@ -144,6 +145,22 @@ function Horse({ x, y, flip, i = 0 }: { x: number; y: number; flip?: boolean; i?
       <path d="M18 -21 l1 -4 l2 3" fill={c} stroke={dark} strokeWidth=".8" />
       <circle cx="21" cy="-16" r=".9" fill={dark} />
       <path d="M-15 -3 Q-22 0 -20 11" stroke={dark} strokeWidth="3.5" fill="none" strokeLinecap="round" />
+      {blanket && (
+        <g>
+          <path d="M-9 -8 L7 -8 L8 5 L-10 5 Z" fill="#a3271f" stroke="#5a1410" strokeWidth=".8" />
+          <rect x="-9" y="1" width="17" height="2.5" fill="url(#p3orn)" />
+        </g>
+      )}
+    </g>
+  );
+}
+
+/** баран-производитель: крупный, с закрученными рогами */
+function Ram({ x, y }: { x: number; y: number }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(1.35)`}>
+      <Sheep x={0} y={0} fat={0.9} />
+      <path d="M8 -5 q-6 -3 -4 3 q2 3 4 0" stroke="#8a6a44" strokeWidth="2.2" fill="none" />
     </g>
   );
 }
@@ -330,7 +347,7 @@ export function Scene({ s, sel, badges, onPick, fx }: { s: State; sel: Obj | nul
         <rect x="180" y="238" width="170" height="70" fill="transparent" />
         {Array.from({ length: horses }, (_, i) => (
           <g key={i} className={i >= horses - strayH ? 'p3-stray' : undefined}>
-            <Horse i={i} x={200 + (i % 6) * 26} y={256 + Math.floor(i / 6) * 22 + (i % 2) * 6} flip={i % 3 === 0} />
+            <Horse i={i} blanket={i === 0 && pathLevel(s, 'tabun') >= 2} x={200 + (i % 6) * 26} y={256 + Math.floor(i / 6) * 22 + (i % 2) * 6} flip={i % 3 === 0} />
           </g>
         ))}
         {hi.horsesUnattended > 0 && acting && (
@@ -398,6 +415,45 @@ export function Scene({ s, sel, badges, onPick, fx }: { s: State; sel: Obj | nul
         <Badge x={400 + w / 2 + 6} y={yurtY - 90} n={badges.yurt} />
       </Hot>
 
+      {/* пути на сцене */}
+      {pathLevel(s, 'otara') >= 3 && (
+        <g aria-hidden>
+          <path d="M298 418 v-22 M358 418 v-22" stroke="#6b4a2e" strokeWidth="2" />
+          <rect x="300" y="396" width="56" height="16" fill="#e8dcc2" stroke="#8a7a62" />
+          <rect x="304" y="401" width="48" height="5" fill="url(#p3orn)" opacity=".7" />
+          <text x="328" y="430" textAnchor="middle" className="p3-label">кошма</text>
+        </g>
+      )}
+      {pathLevel(s, 'tabun') >= 3 && (
+        <g aria-hidden transform="translate(318 300)">
+          <path d="M0 0 v-18" stroke="#6b4a2e" strokeWidth="2" />
+          <path d="M-6 -16 q6 -6 12 0 q3 12 -6 14 q-9 -2 -6 -14 z" fill="#7a4a2a" stroke="#3a2a1e" />
+        </g>
+      )}
+      {pathLevel(s, 'sauda') >= 3 && (
+        <g aria-hidden>
+          <path d="M630 236 v-16 M660 236 v-16" stroke="#6b4a2e" strokeWidth="2" />
+          <path d="M626 222 h38 l-4 -8 h-30 z" fill="#a3271f" />
+          <path d="M630 222 h4 M640 222 h4 M650 222 h4" stroke="#f4ead8" strokeWidth="3" />
+        </g>
+      )}
+      {hasBet(s, 'caravan') && (
+        <g className="p3-caravan" aria-hidden>
+          {[0, 1, 2].map((i) => (
+            <path key={i} d={`M${560 + i * 18} 226 v-5 q1 -5 5 -5 q2 -4 4 0 q3 0 3 4 l3 -6 l2 2 l-2 5 v5`} stroke="#6b5b45" strokeWidth="1.4" fill="#b38b5d" />
+          ))}
+        </g>
+      )}
+      {pathLevel(s, 'ru') >= 2 && (
+        <g aria-hidden transform="translate(240 350)">
+          <ellipse cy="1" rx="30" ry="3" fill="rgba(40,25,10,.2)" />
+          <path d="M-26 0 V-16 Q0 -40 26 -16 V0 Z" fill="#fbf6ec" stroke="#3a2a1e" strokeWidth="1.5" />
+          <rect x="-26" y="-14" width="52" height="4" fill="#1f2b4d" />
+          <rect x="-6" y="-12" width="12" height="12" fill="#a3271f" />
+          <text y="12" textAnchor="middle" className="p3-label">юрта бия</text>
+        </g>
+      )}
+
       {/* отара */}
       <Hot obj="herd" sel={sel} badge={badges.herd} onPick={onPick} label="Отара">
         <rect x="460" y="306" width="335" height="140" fill="transparent" />
@@ -405,6 +461,7 @@ export function Scene({ s, sel, badges, onPick, fx }: { s: State; sel: Obj | nul
           i >= iconsOwn - strayIcons && i < iconsOwn ? null : <Sheep key={i} x={p.x} y={p.y} grey={p.grey} fat={s.fat} flip={i % 4 === 1} />,
         )}
         {Array.from({ length: s.dogs }, (_, i) => <Dog key={i} x={[500, 776, 776][i]} y={[440, 352, 404][i]} />)}
+        {pathLevel(s, 'otara') >= 1 && own > 0 && <Ram x={600} y={306} />}
         <text x="625" y="444" textAnchor="middle" className="p3-label">
           отара · 🐑{own}{saun ? ` + ${saun} Есіма` : ''}{per > 1 ? ` (значок = ${per})` : ''} · жир {Math.round(s.fat * 100)}%
         </text>
@@ -438,6 +495,12 @@ export function Scene({ s, sel, badges, onPick, fx }: { s: State; sel: Obj | nul
         <path d="M80 428 q4 -9 8 0 z" fill="#f6d36b" className="p3-fire" />
         <path d="M108 424 h92 l-6 7 h-80 z" fill="#a3271f" opacity=".85" />
         <rect x="116" y="425.5" width="76" height="4" fill="url(#p3orn)" />
+        {pathLevel(s, 'ru') >= 3 && [0, 1].map((i) => (
+          <g key={`a${i}`}>
+            <Person x={192 + i * 22} y={430} k={0.8} coat="#5b4a35" hat="kalpak" />
+            <path d={`M${188 + i * 22} ${430 - 34} q4 10 8 0`} fill="#f4f4ef" />
+          </g>
+        ))}
         {Array.from({ length: Math.min(4, s.kids) }, (_, i) => (
           <Person key={`k${i}`} x={120 + i * 18} y={428} k={0.55} coat="#c8922e" hat="none" />
         ))}
