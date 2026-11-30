@@ -1,5 +1,5 @@
 // Прототип 3: герой на фоне своего аула. Сезон = событие → дела кликом по сцене → итог.
-import { BET_ACTS, PATH_ACTS, PATH_EVENTS, pathSeasonIncome, pathsWorth, refundBets, resolveBets, winterBusy, type Bet, type PathId } from './paths';
+import { BET_ACTS, PATH_ACTS, PATH_EVENTS, PAY, pathSeasonIncome, pathsWorth, refundBets, resolveBets, winterBusy, type Bet, type PathId } from './paths';
 
 export type Season = 0 | 1 | 2 | 3;
 export const SEASONS = ['Весна', 'Лето', 'Осень', 'Зима'] as const;
@@ -30,7 +30,7 @@ export interface Start {
 export const STARTS: Start[] = [
   {
     id: 'zhetim', name: 'Арман', who: 'Жетім', line: 'Сирота, вырос батраком у бая Есіма.',
-    perk: 'Пастух от бога: пасёт на 10 овец больше', sheep: 15, horses: 1, silver: 4, hay: 0, yurt: 0, bedel: 5,
+    perk: 'Пастух от бога: пасёт на 10 овец больше', sheep: 18, horses: 1, silver: 12, hay: 0, yurt: 0, bedel: 5,
     people: [{ name: 'Арман', role: 'hero' }, { name: 'брат Ерлан', role: 'kin' }], debt: 0, paths: { otara: 1 },
   },
   {
@@ -111,6 +111,8 @@ export interface State {
   report: Line[];
   history: number[];
   recent: string[];
+  /** что сделано за сезон — подписями на момент дела */
+  log?: string[];
   /** слава итогового тоя — входит в богатство */
   atak?: number;
   /** журнал ходов — чтобы разобрать партию */
@@ -236,7 +238,7 @@ export interface Act {
 
 /** приплод идёт сам; баран-производитель (Отара 1) добавляет */
 export function lambsExpected(s: State): number {
-  const rate = 0.9 + (s.paths.otara >= 1 ? 0.3 : 0) - (s.mods.ice ?? 0);
+  const rate = 0.9 + (s.paths.otara >= 1 ? 0.2 : 0) - (s.mods.ice ?? 0);
   return Math.max(0, round(s.sheep * rate * (0.6 + 0.6 * s.fat)));
 }
 const hayYield = (s: State) => round((season(s) === 1 ? 30 : 14) * s.grass);
@@ -247,12 +249,12 @@ export const pastureShare = (s: State, zhut: boolean) =>
   (zhut ? 0.05 : clamp(0.35 * s.grass, 0.2, 0.45)) + (s.flags.goodWinter ? 0.1 : 0);
 /** приметы обещают лютую зиму */
 export const omenZhut = (s: State) => s.omen.includes('лютой');
-/** тонкорунная порода (Отара 2) — стрижка вдвое дороже */
-export const shearSilver = (s: State) => round(s.sheep * 0.3) * (s.paths.otara >= 2 ? 2 : 1);
+/** тонкорунная порода (Отара 2) — стрижка дороже */
+export const shearSilver = (s: State) => round(s.sheep * 0.3) * (s.paths.otara >= 2 ? PAY.shearMult : 1);
 export const kinHelp = (s: State) => 3 + Math.floor(s.bedel / 5);
 /** аксакалы слушают (Род 1): помощь больше и с меньшего уважения */
 const kinNeed = (s: State) => (s.paths.ru >= 1 ? 10 : 15);
-const kinGives = (s: State) => kinHelp(s) + (s.paths.ru >= 1 ? 3 : 0);
+const kinGives = (s: State) => kinHelp(s) + (s.paths.ru >= 1 ? PAY.kinBonus : 0);
 
 export const ACTS: Act[] = [
   {
@@ -366,6 +368,7 @@ export function doAct(s0: State, id: string): State {
   if (!actState(s, a).ok) return s0;
   s.used += a.dela;
   s.done.push(a.id);
+  (s.log ??= []).push(actName(s, a));
   a.apply(s);
   return s;
 }
@@ -557,7 +560,7 @@ export function endSeason(s0: State): State {
   }
   s.wolves = clamp(s.wolves + (chance(s, 0.35) ? 1 : 0) - (chance(s, 0.3) ? 1 : 0), 0, 3);
   s.report = rep;
-  note(s, `${tag(s)} | после дел ${before} | дела: ${s.done.map((id) => actName(s, ACTS.find((a) => a.id === id)!)).join(', ') || '—'} | итог: ${rep.map((l) => `${l.icon}${l.text} ${l.n ?? ''}`.trim()).join('; ') || '—'} → ${value(s)}`);
+  note(s, `${tag(s)} | после дел ${before} | дела: ${(s.log ?? []).join(', ') || '—'} | итог: ${rep.map((l) => `${l.icon}${l.text} ${l.n ?? ''}`.trim()).join('; ') || '—'} → ${value(s)}`);
   s.phase = 'report';
   return s;
 }
@@ -573,6 +576,7 @@ export function nextSeason(s0: State): State {
   // кошма (Отара 3): одна рука зимой валяет войлок
   s.used = season(s) === 3 ? Math.min(hands(s), winterBusy(s)) : 0;
   s.done = [];
+  s.log = [];
   s.mods = {};
   // итог прошлого сезона остаётся на экране до следующего
   if (season(s) === 0) rollYear(s);

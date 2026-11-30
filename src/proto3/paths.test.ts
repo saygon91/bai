@@ -55,7 +55,7 @@ describe('рутина сама и доход путей', () => {
   it('ягнята: норма и баран', () => {
     const base = at('zhylqy', { sheep: 20, fat: 0.5 });
     expect(lambsExpected(base)).toBe(16);
-    expect(lambsExpected({ ...base, paths: { ...base.paths, otara: 1 } })).toBe(22);
+    expect(lambsExpected({ ...base, paths: { ...base.paths, otara: 1 } })).toBe(20); // 20 × 1.1 × 0.9
   });
 
   it('жеребята: норма и наставник', () => {
@@ -65,15 +65,15 @@ describe('рутина сама и доход путей', () => {
     expect(foalsExpected({ ...s, horses: 5, paths: { ...s.paths, tabun: 1 } })).toBe(2);
   });
 
-  it('тонкорунная порода: стрижка вдвое', () => {
+  it('тонкорунная порода: стрижка дороже', () => {
     const s = at('zhetim', { sheep: 30 });
-    expect(shearSilver({ ...s, paths: { ...s.paths, otara: 2 } })).toBe(2 * Math.round(30 * 0.3));
+    expect(shearSilver({ ...s, paths: { ...s.paths, otara: 2 } })).toBe(PAY.shearMult * Math.round(30 * 0.3));
   });
 
   it('кошма: зимой серебро и одна рука занята', () => {
     const s = at('zhetim', { sheep: 40, turn: 3, hay: 100 });
     s.paths.otara = 3;
-    expect(line(endSeason(s), 'кошм')?.n).toBe(12);
+    expect(line(endSeason(s), 'кошм')?.n).toBe(40 * PAY.koshmaPerSheep);
     const autumn = at('zhetim', { turn: 2, people: [{ name: 'Арман', role: 'hero' }] });
     autumn.paths.otara = 3;
     autumn.phase = 'report';
@@ -86,24 +86,24 @@ describe('рутина сама и доход путей', () => {
   it('лавка, кумыс, бий, старшина', () => {
     const shop = at('zhetim', { turn: 1 });
     shop.paths.sauda = 3;
-    expect(line(endSeason(shop), 'лавк')?.n).toBe(4);
+    expect(line(endSeason(shop), 'лавк')?.n).toBe(PAY.lavka);
 
     const kumys = at('zhetim', { turn: 1, horses: 6 });
     kumys.paths.tabun = 3;
     const k = endSeason(kumys);
-    expect(line(k, 'кумыс')?.n).toBe(3);
+    expect(line(k, 'кумыс')?.n).toBe(6 * PAY.kumysPerHorse);
     expect(k.bedel - kumys.bedel).toBe(2);
 
     const bi = at('zhetim', { turn: 2 });
     bi.paths.ru = 2;
     const b = endSeason(bi);
-    expect(line(b, 'суд')?.n).toBe(6);
+    expect(line(b, 'суд')?.n).toBe(PAY.biSilver);
     expect(b.bedel - bi.bedel).toBe(2);
 
     const elder = at('zhetim', { turn: 0, sheep: 0 });
     elder.paths.ru = 3;
     const e = endSeason(elder);
-    expect(line(e, 'старшин')?.n).toBe(5);
+    expect(line(e, 'старшин')?.n).toBe(PAY.elderSheep);
     expect(e.bedel - elder.bedel).toBe(3);
   });
 
@@ -119,13 +119,13 @@ describe('рутина сама и доход путей', () => {
     expect(sheepBuyPrice(s)).toBe(buy);
   });
 
-  it('аксакалы: помощь рода с 10🤝 и на 3🐑 больше', () => {
+  it('аксакалы: помощь рода с 10🤝 и больше', () => {
     const s = at('zhetim', { bedel: 10 });
     const kin = ACTS.find((a) => a.id === 'kin')!;
     expect(actState(s, kin).ok).toBe(false);
     s.paths.ru = 1;
     expect(actState(s, kin).ok).toBe(true);
-    expect(doAct(s, 'kin').sheep - s.sheep).toBe(kinHelp(s) + 3);
+    expect(doAct(s, 'kin').sheep - s.sheep).toBe(kinHelp(s) + PAY.kinBonus);
     const m = at('mirza', { bedel: 20 });
     m.paths.ru = 0;
     expect(doAct(m, 'kin').sheep - m.sheep).toBe(kinHelp(m));
@@ -143,7 +143,7 @@ describe('рутина сама и доход путей', () => {
 });
 
 import { YEARS, winterForecast } from './sim';
-import { betChance, resolveBets, type Bet } from './paths';
+import { CARAVAN, PAY, betChance, resolveBets, type Bet } from './paths';
 
 const bet = (id: Bet['id'], due: number, stake: Bet['stake'] = {}): Bet => ({ id, due, stake, bonus: 0 });
 
@@ -191,7 +191,7 @@ describe('ставки', () => {
       const rep: { text: string; n?: number }[] = [];
       resolveBets(s, (_icon, text, n) => rep.push({ text, n }));
       expect(s.bets).toHaveLength(0);
-      if (s.silver === 110) { wins++; expect(rep[0].text).toContain('караван вернулся'); }
+      if (s.silver === CARAVAN.win) { wins++; expect(rep[0].text).toContain('караван вернулся'); }
       else expect(rep[0].text).toContain('караван пропал');
     }
     expect(Math.abs(wins / N - 0.8)).toBeLessThan(0.08);
@@ -237,7 +237,7 @@ const weight = (s: State, id: string) => {
 
 describe('мягкие развилки и цепочки', () => {
   it('бий обижает Әліма: бонус Торговли пропадает', () => {
-    const s = at('zhetim', { sheep: 30, bedel: 25, turn: 1 });
+    const s = at('zhetim', { sheep: 30, silver: 30, bedel: 25, turn: 1 });
     s.paths.ru = 1;
     s.paths.sauda = 1;
     const price = sheepPrice(s);
@@ -294,5 +294,15 @@ describe('мягкие развилки и цепочки', () => {
     const u = structuredClone(t);
     sick.apply(u);
     expect(u.silver).toBe(0);
+  });
+});
+
+describe('журнал', () => {
+  it('подъём пути пишется тем уровнем, что взят', () => {
+    const s = at('zhetim', { silver: 40, turn: 0 });
+    const t = endSeason(doAct(s, 'up_ru'));
+    const last = (t.journal ?? []).at(-1) ?? '';
+    expect(last).toContain('Род: Аксакалы слушают');
+    expect(last).not.toContain('Бий');
   });
 });

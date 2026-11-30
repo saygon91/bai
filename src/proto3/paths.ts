@@ -3,6 +3,17 @@
 import { STARTS, chance, season, type Act, type Ev, type Obj, type State } from './sim';
 
 export type PathId = 'otara' | 'tabun' | 'sauda' | 'ru';
+
+/** отдача уровней — подобрана ботами (scripts/proto3-bot.ts) */
+export const PAY = {
+  shearMult: 3, // Отара 2: стрижка ×N
+  koshmaPerSheep: 1, // Отара 3: 🪙 за овцу зимой
+  kumysPerHorse: 2, // Табун 3: 🪙 за коня летом
+  lavka: 10, // Торговля 3: 🪙 за сезон
+  kinBonus: 5, // Род 1: +🐑 к помощи рода
+  biSilver: 6, biSheep: 4, // Род 2: осенний суд
+  elderSheep: 10, // Род 3: весной от соседей
+};
 export const PATH_IDS: PathId[] = ['otara', 'tabun', 'sauda', 'ru'];
 
 export interface Level {
@@ -17,9 +28,9 @@ export const PATHS: Record<PathId, { name: string; obj: Obj; levels: [Level, Lev
   otara: {
     name: 'Отара', obj: 'herd',
     levels: [
-      { name: 'Баран-производитель', cost: { silver: 25 }, text: 'ягнят больше на треть' },
-      { name: 'Тонкорунная порода', cost: { silver: 40 }, text: 'стрижка вдвое дороже' },
-      { name: 'Кошма', cost: { silver: 30 }, text: 'зимой +3🪙 за каждые 10🐑, но одна рука зимой валяет войлок' },
+      { name: 'Баран-производитель', cost: { silver: 30 }, text: 'ягнят больше на пятую часть' },
+      { name: 'Тонкорунная порода', cost: { silver: 40 }, text: 'стрижка втрое дороже' },
+      { name: 'Кошма', cost: { silver: 30 }, text: 'зимой +1🪙 за каждую овцу, но одна рука зимой валяет войлок' },
     ],
   },
   tabun: {
@@ -27,7 +38,7 @@ export const PATHS: Record<PathId, { name: string; obj: Obj; levels: [Level, Lev
     levels: [
       { name: 'Наставник-табунщик', cost: { silver: 20 }, text: 'жеребят вдвое больше' },
       { name: 'Скакун', cost: { horses: 1, silver: 20 }, text: 'с ним можно выиграть большую байгу' },
-      { name: 'Кумыс', cost: { silver: 30 }, text: 'каждое лето серебро за кумыс и +2🤝' },
+      { name: 'Кумыс', cost: { silver: 30 }, text: 'каждое лето +2🪙 за коня и +2🤝' },
     ],
   },
   sauda: {
@@ -35,15 +46,15 @@ export const PATHS: Record<PathId, { name: string; obj: Obj; levels: [Level, Lev
     levels: [
       { name: 'Знакомство с Әлімом', cost: { silver: 15 }, text: 'овец продаёшь на 1🪙 дороже, покупаешь на 1🪙 дешевле' },
       { name: 'Охрана каравана', cost: { silver: 30 }, text: 'караван реже пропадает' },
-      { name: 'Лавка на базаре', cost: { silver: 50 }, text: 'каждый сезон +4🪙' },
+      { name: 'Лавка на базаре', cost: { silver: 50 }, text: 'каждый сезон +10🪙' },
     ],
   },
   ru: {
     name: 'Род', obj: 'family',
     levels: [
-      { name: 'Аксакалы слушают', cost: { sheep: 5 }, text: 'помощь рода на 3🐑 больше и уже с 10🤝' },
-      { name: 'Бий', cost: { sheep: 10 }, needBedel: 20, text: 'осенью судишь: +6🪙 +2🤝; свои споры решаешь даром' },
-      { name: 'Старшина', cost: { sheep: 15 }, text: 'каждую весну соседи дают +5🐑 и +3🤝' },
+      { name: 'Аксакалы слушают', cost: { silver: 15 }, text: 'помощь рода на 5🐑 больше и уже с 10🤝' },
+      { name: 'Бий', cost: { silver: 25 }, needBedel: 15, text: 'осенью судишь: +4🐑 +6🪙 +2🤝; свои споры решаешь даром' },
+      { name: 'Старшина', cost: { silver: 40 }, text: 'каждую весну соседи дают +10🐑 и +3🤝' },
     ],
   },
 };
@@ -109,17 +120,17 @@ export const winterBusy = (s: State) => (pathLevel(s, 'otara') >= 3 ? 1 : 0);
 export function pathSeasonIncome(s: State, add: (icon: string, text: string, n?: number) => void): void {
   const se = season(s);
   if (se === 3 && pathLevel(s, 'otara') >= 3) {
-    const n = Math.floor(s.sheep / 10) * 3;
+    const n = s.sheep * PAY.koshmaPerSheep;
     if (n) { s.silver += n; add('🧶', 'кошма продана', n); }
   }
   if (se === 1 && pathLevel(s, 'tabun') >= 3) {
-    const n = Math.floor(s.horses / 2);
+    const n = s.horses * PAY.kumysPerHorse;
     s.silver += n; s.bedel += 2;
     add('🥛', 'кумыс (+2🤝)', n);
   }
-  if (pathLevel(s, 'sauda') >= 3) { s.silver += 4; add('🏪', 'лавка на базаре', 4); }
-  if (se === 2 && pathLevel(s, 'ru') >= 2) { s.silver += 6; s.bedel += 2; add('⚖️', 'суд бия (+2🤝)', 6); }
-  if (se === 0 && pathLevel(s, 'ru') >= 3) { s.sheep += 5; s.bedel += 3; add('👴', 'старшина: дары соседей (+3🤝)', 5); }
+  if (pathLevel(s, 'sauda') >= 3) { s.silver += PAY.lavka; add('🏪', 'лавка на базаре', PAY.lavka); }
+  if (se === 2 && pathLevel(s, 'ru') >= 2) { s.silver += PAY.biSilver; s.sheep += PAY.biSheep; s.bedel += 2; add('⚖️', `суд бия (+${PAY.biSheep}🐑 +2🤝)`, PAY.biSilver); }
+  if (se === 0 && pathLevel(s, 'ru') >= 3) { s.sheep += PAY.elderSheep; s.bedel += 3; add('👴', 'старшина: дары соседей (+3🤝)', PAY.elderSheep); }
 }
 
 // ---------- ставки: итог через сезон-два ----------
@@ -132,8 +143,8 @@ export interface Bet {
   /** прибавка к шансу от событий */
   bonus: number;
 }
-export const CARAVAN = { sheep: 10, win: 110 };
-export const BAIGA = { silver: 10, win: 50, bedel: 6 };
+export const CARAVAN = { sheep: 10, win: 180 };
+export const BAIGA = { silver: 10, win: 30, horses: 2, bedel: 6 };
 export const ZIMOVYE = { sheep: 8 };
 
 export const hasBet = (s: State, id: BetId) => s.bets.some((b) => b.id === id);
@@ -160,7 +171,7 @@ export function resolveBets(s: State, add: Add): void {
       else add('🐫', `караван пропал в пути (−${CARAVAN.sheep}🐑)`);
     }
     if (b.id === 'baiga') {
-      if (win) { s.silver += BAIGA.win; s.bedel += BAIGA.bedel; add('🏇', `байга: твой конь первый! (+${BAIGA.bedel}🤝)`, BAIGA.win); }
+      if (win) { s.silver += BAIGA.win; s.horses += BAIGA.horses; s.bedel += BAIGA.bedel; add('🏇', `байга: твой конь первый! (+${BAIGA.horses}🐎 +${BAIGA.bedel}🤝)`, BAIGA.win); }
       else add('🏇', 'байга: твой конь не первый');
       delete s.flags.trained;
     }
@@ -193,7 +204,7 @@ export const BET_ACTS: Act[] = [
   {
     id: 'bet_baiga', obj: 'horses', name: 'Записать коня на большую байгу', seasons: [0], dela: 0,
     why: (s) => (pathLevel(s, 'tabun') < 1 ? 'нужен Табун 1' : s.silver < BAIGA.silver ? `нужно ${BAIGA.silver}🪙` : null),
-    hint: (s) => `−${BAIGA.silver}🪙 → осенью +${BAIGA.win}🪙 +${BAIGA.bedel}🤝 · шанс ${Math.round(betChance(s, { id: 'baiga', due: 0, stake: {}, bonus: 0 }) * 100)}%`,
+    hint: (s) => `−${BAIGA.silver}🪙 → осенью +${BAIGA.horses}🐎 +${BAIGA.win}🪙 +${BAIGA.bedel}🤝 · шанс ${Math.round(betChance(s, { id: 'baiga', due: 0, stake: {}, bonus: 0 }) * 100)}%`,
     apply: (s) => { s.silver -= BAIGA.silver; s.bets.push({ id: 'baiga', due: s.turn + 2, stake: { silver: BAIGA.silver }, bonus: 0 }); },
   },
   {
