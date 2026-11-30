@@ -380,7 +380,9 @@ export function doAct(s0: State, id: string): State {
 export function jobs(s: State): (string | null)[] {
   const acts = s.done.filter((id) => ACTS.find((a) => a.id === id)?.dela);
   const byEvent = Math.max(0, s.used - acts.length);
-  const list: string[] = [...Array(byEvent).fill('event'), ...acts];
+  // кошма (Отара 3): одна рука зимой валяет войлок — это не событие
+  const koshma = season(s) === 3 ? Math.min(byEvent, winterBusy(s)) : 0;
+  const list: string[] = [...Array(koshma).fill('koshma'), ...Array(byEvent - koshma).fill('event'), ...acts];
   return s.people.map((_, i) => list[i] ?? null);
 }
 
@@ -396,12 +398,12 @@ function basePrice(s: State): number {
   if (se === 2) return 4 + round(s.fat * 2) + (s.mods.boom ?? 0);
   return [5, 4, 4, 3][se] + (s.mods.boom ?? 0);
 }
-/** знакомство с Әлімом (Торговля 1) — на 1🪙 лучше, пока он не в обиде */
+/** знакомство с Әлімом (Торговля 1) — овца продаётся на 1🪙 дороже, пока он не в обиде */
 export const alimBonus = (s: State) => (s.paths.sauda >= 1 && s.rel.alim >= 0 ? 1 : 0);
 /** цена продажи овцы */
 export const sheepPrice = (s: State) => basePrice(s) + alimBonus(s);
 /** цена покупки овцы */
-export const sheepBuyPrice = (s: State) => basePrice(s) + 1 - alimBonus(s);
+export const sheepBuyPrice = (s: State) => basePrice(s) + 1;
 export const horsePrice = (s: State) => (s.start === 'zhylqy' ? 22 : 18);
 export const hayPrice = (s: State) => [10, 6, 8, 16][season(s)] + (s.mods.hayUp ?? 0);
 /** перекупщик берёт сено дешевле, чем продаёт */

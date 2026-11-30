@@ -107,13 +107,14 @@ describe('рутина сама и доход путей', () => {
     expect(e.bedel - elder.bedel).toBe(3);
   });
 
-  it('знакомство с Әлімом: цены на 1🪙 лучше, пока он не в обиде', () => {
+  it('знакомство с Әлімом: продаёшь на 1🪙 дороже, пока он не в обиде', () => {
     const s = at('zhetim', { turn: 1 });
     const sell = sheepPrice(s);
     const buy = sheepBuyPrice(s);
     s.paths.sauda = 1;
     expect(sheepPrice(s)).toBe(sell + 1);
-    expect(sheepBuyPrice(s)).toBe(buy - 1);
+    expect(sheepBuyPrice(s)).toBe(buy);
+    expect(sheepBuyPrice(s)).toBeGreaterThanOrEqual(sheepPrice(s)); // купить и тут же продать не даёт серебра
     s.rel.alim = -1;
     expect(sheepPrice(s)).toBe(sell);
     expect(sheepBuyPrice(s)).toBe(buy);
@@ -314,5 +315,35 @@ describe('сделанное дело', () => {
     const s = at('zhylqy', { silver: 40, horses: 5 });
     const t = doAct(s, 'up_tabun');
     expect(doneLabel(t, 'up_tabun')).toBe('Табун: Скакун');
+  });
+});
+
+import { jobs } from './sim';
+
+describe('правки после ревью', () => {
+  it('спор за зимовье — только летом, чтобы решился до зимы', () => {
+    const s = at('mirza', { sheep: 20, turn: 2 });
+    expect(actState(s, ACTS.find((a) => a.id === 'bet_zimovye')!).why).toBe('не сезон');
+  });
+
+  it('ставка, что не успеет до конца игры, закрыта', () => {
+    const s = at('zhetim', { sheep: 30, turn: YEARS * 4 - 2 });
+    s.paths.sauda = 1;
+    expect(actState(s, ACTS.find((a) => a.id === 'bet_caravan')!).why).toBe('не успеет до конца игры');
+  });
+
+  it('рука на кошме видна как отдельное дело', () => {
+    const s = at('zhetim', { turn: 3, used: 1 });
+    s.paths.otara = 3;
+    expect(jobs(s)[0]).toBe('koshma');
+  });
+
+  it('аксакалов можно задобрить подарком в любой сезон', () => {
+    const s = at('zhetim', { sheep: 10 });
+    s.rel.aksakal = -1;
+    const t = doAct(s, 'gift_aksakal');
+    expect(t.rel.aksakal).toBe(0);
+    expect(t.sheep).toBe(5);
+    expect(actState(at('zhetim'), ACTS.find((a) => a.id === 'gift_aksakal')!).ok).toBe(false);
   });
 });

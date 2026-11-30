@@ -1,6 +1,6 @@
 // Пути развития: во что вкладываешься. Правило: на верхнем уровне этого модуля
 // не вызывать функции из sim.ts (модули ссылаются друг на друга) — только внутри функций.
-import { STARTS, chance, season, type Act, type Ev, type Obj, type State } from './sim';
+import { STARTS, YEARS, chance, season, type Act, type Ev, type Obj, type State } from './sim';
 
 export type PathId = 'otara' | 'tabun' | 'sauda' | 'ru';
 
@@ -11,8 +11,8 @@ export const PAY = {
   kumysPerHorse: 2, // Табун 3: 🪙 за коня летом
   lavka: 10, // Торговля 3: 🪙 за сезон
   kinBonus: 5, // Род 1: +🐑 к помощи рода
-  biSilver: 6, biSheep: 4, // Род 2: осенний суд
-  elderSheep: 10, // Род 3: весной от соседей
+  biSilver: 6, biSheep: 6, // Род 2: осенний суд
+  elderSheep: 15, // Род 3: весной от соседей
 };
 export const PATH_IDS: PathId[] = ['otara', 'tabun', 'sauda', 'ru'];
 
@@ -44,17 +44,17 @@ export const PATHS: Record<PathId, { name: string; obj: Obj; levels: [Level, Lev
   sauda: {
     name: 'Торговля', obj: 'bazaar',
     levels: [
-      { name: 'Знакомство с Әлімом', cost: { silver: 15 }, text: 'овец продаёшь на 1🪙 дороже, покупаешь на 1🪙 дешевле' },
-      { name: 'Охрана каравана', cost: { silver: 30 }, text: 'караван реже пропадает' },
+      { name: 'Знакомство с Әлімом', cost: { silver: 15 }, text: 'овец продаёшь на 1🪙 дороже' },
+      { name: 'Охрана каравана', cost: { silver: 20 }, text: 'караван реже пропадает' },
       { name: 'Лавка на базаре', cost: { silver: 50 }, text: 'каждый сезон +10🪙' },
     ],
   },
   ru: {
     name: 'Род', obj: 'family',
     levels: [
-      { name: 'Аксакалы слушают', cost: { silver: 15 }, text: 'помощь рода на 5🐑 больше и уже с 10🤝' },
-      { name: 'Бий', cost: { silver: 25 }, needBedel: 15, text: 'осенью судишь: +4🐑 +6🪙 +2🤝; свои споры решаешь даром' },
-      { name: 'Старшина', cost: { silver: 40 }, text: 'каждую весну соседи дают +10🐑 и +3🤝' },
+      { name: 'Аксакалы слушают', cost: { silver: 10 }, text: 'помощь рода на 5🐑 больше и уже с 10🤝' },
+      { name: 'Бий', cost: { silver: 25 }, needBedel: 15, text: 'осенью судишь: +6🐑 +6🪙 +2🤝; свои споры решаешь даром' },
+      { name: 'Старшина', cost: { silver: 40 }, text: 'каждую весну соседи дают +15🐑 и +3🤝' },
     ],
   },
 };
@@ -143,11 +143,15 @@ export interface Bet {
   /** прибавка к шансу от событий */
   bonus: number;
 }
-export const CARAVAN = { sheep: 10, win: 180 };
+export const CARAVAN = { sheep: 10, win: 240 };
 export const BAIGA = { silver: 10, win: 30, horses: 2, bedel: 6 };
 export const ZIMOVYE = { sheep: 8 };
 
 export const hasBet = (s: State, id: BetId) => s.bets.some((b) => b.id === id);
+/** через сколько ходов решается ставка */
+const BET_TURNS: Record<BetId, number> = { caravan: 2, baiga: 2, zimovye: 1 };
+/** ставка не решится до конца игры */
+const tooLate = (s: State, id: BetId) => (s.turn + BET_TURNS[id] > YEARS * 4 - 1 ? 'не успеет до конца игры' : null);
 
 export function betChance(s: State, b: Bet): number {
   let p = 0;
@@ -197,15 +201,21 @@ export const BET_ACTS: Act[] = [
   {
     id: 'bet_caravan', obj: 'bazaar', name: 'Караван в Бухару', seasons: [0, 1, 2], dela: 1,
     why: (s) =>
-      pathLevel(s, 'sauda') < 1 ? 'нужна Торговля 1' : hasBet(s, 'caravan') ? 'караван уже в пути' : s.sheep < CARAVAN.sheep ? `нужно ${CARAVAN.sheep}🐑` : null,
+      pathLevel(s, 'sauda') < 1 ? 'нужна Торговля 1' : hasBet(s, 'caravan') ? 'караван уже в пути' : tooLate(s, 'caravan') ?? (s.sheep < CARAVAN.sheep ? `нужно ${CARAVAN.sheep}🐑` : null),
     hint: (s) => `−${CARAVAN.sheep}🐑 → через 2 сезона +${CARAVAN.win}🪙 · шанс ${Math.round(betChance(s, { id: 'caravan', due: 0, stake: {}, bonus: 0 }) * 100)}%`,
-    apply: (s) => { s.sheep -= CARAVAN.sheep; s.bets.push({ id: 'caravan', due: s.turn + 2, stake: { sheep: CARAVAN.sheep }, bonus: 0 }); },
+    apply: (s) => { s.sheep -= CARAVAN.sheep; s.bets.push({ id: 'caravan', due: s.turn + BET_TURNS.caravan, stake: { sheep: CARAVAN.sheep }, bonus: 0 }); },
   },
   {
     id: 'bet_baiga', obj: 'horses', name: 'Записать коня на большую байгу', seasons: [0], dela: 0,
-    why: (s) => (pathLevel(s, 'tabun') < 1 ? 'нужен Табун 1' : s.silver < BAIGA.silver ? `нужно ${BAIGA.silver}🪙` : null),
+    why: (s) => (pathLevel(s, 'tabun') < 1 ? 'нужен Табун 1' : tooLate(s, 'baiga') ?? (s.silver < BAIGA.silver ? `нужно ${BAIGA.silver}🪙` : null)),
     hint: (s) => `−${BAIGA.silver}🪙 → осенью +${BAIGA.horses}🐎 +${BAIGA.win}🪙 +${BAIGA.bedel}🤝 · шанс ${Math.round(betChance(s, { id: 'baiga', due: 0, stake: {}, bonus: 0 }) * 100)}%`,
-    apply: (s) => { s.silver -= BAIGA.silver; s.bets.push({ id: 'baiga', due: s.turn + 2, stake: { silver: BAIGA.silver }, bonus: 0 }); },
+    apply: (s) => { s.silver -= BAIGA.silver; s.bets.push({ id: 'baiga', due: s.turn + BET_TURNS.baiga, stake: { silver: BAIGA.silver }, bonus: 0 }); },
+  },
+  {
+    id: 'gift_aksakal', obj: 'family', name: 'Подарок аксакалам', seasons: [0, 1, 2, 3], dela: 0,
+    why: (s) => (s.rel.aksakal >= 0 ? 'аксакалы не в обиде' : s.sheep < 5 ? 'нужно 5🐑' : null),
+    hint: () => '−5🐑 → род снова поможет',
+    apply: (s) => { s.sheep -= 5; s.rel.aksakal = 0; },
   },
   {
     id: 'train', obj: 'horses', name: 'Тренировать скакуна', seasons: [1], dela: 1,
@@ -214,11 +224,12 @@ export const BET_ACTS: Act[] = [
     apply: (s) => { s.flags.trained = 1; },
   },
   {
-    id: 'bet_zimovye', obj: 'family', name: 'Спор за зимовье на съезде биев', seasons: [1, 2], dela: 1,
+    // летом: съезд решает осенью, до зимы
+    id: 'bet_zimovye', obj: 'family', name: 'Спор за зимовье на съезде биев', seasons: [1], dela: 1,
     why: (s) =>
-      pathLevel(s, 'ru') < 1 ? 'нужен Род 1' : s.flags.zimovye !== undefined ? 'уже спорил' : s.sheep < ZIMOVYE.sheep ? `нужно ${ZIMOVYE.sheep}🐑` : null,
+      pathLevel(s, 'ru') < 1 ? 'нужен Род 1' : s.flags.zimovye !== undefined ? 'уже спорил' : tooLate(s, 'zimovye') ?? (s.sheep < ZIMOVYE.sheep ? `нужно ${ZIMOVYE.sheep}🐑` : null),
     hint: (s) => `−${ZIMOVYE.sheep}🐑 подарков → лучшее зимовье до конца игры · шанс ${Math.round(betChance(s, { id: 'zimovye', due: 0, stake: {}, bonus: 0 }) * 100)}%`,
-    apply: (s) => { s.sheep -= ZIMOVYE.sheep; s.flags.zimovye = s.turn; s.bets.push({ id: 'zimovye', due: s.turn + 1, stake: { sheep: ZIMOVYE.sheep }, bonus: 0 }); },
+    apply: (s) => { s.sheep -= ZIMOVYE.sheep; s.flags.zimovye = s.turn; s.bets.push({ id: 'zimovye', due: s.turn + BET_TURNS.zimovye, stake: { sheep: ZIMOVYE.sheep }, bonus: 0 }); },
   },
 ];
 
@@ -251,7 +262,7 @@ export const PATH_EVENTS: Ev[] = [
     when: (s) => s.rel.aksakal < 0,
     choices: [
       { label: 'Подарок аксакалам (−5🐑)', why: (s) => (s.sheep < 5 ? 'нужно 5🐑' : null), apply: (s) => { s.sheep -= 5; s.rel.aksakal = 0; return 'Старики смягчились.'; } },
-      { label: 'Пусть ворчат', apply: () => 'Род отвернулся. Помощи не будет, пока не помиришься.' },
+      { label: 'Пусть ворчат', apply: () => 'Род отвернулся. Помощи не будет, пока не задобришь (подарок — в панели семьи).' },
     ],
   },
   {

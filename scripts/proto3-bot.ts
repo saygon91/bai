@@ -71,7 +71,7 @@ function act(s0: St, focus: Focus): St {
     if (can(s, id)) s = S.doAct(s, id);
   }
   // к бию нужно уважение: не тратить его на помощь рода, пока не стал бием
-  const saveBedel = focus === 'ru' && pathLevel(s, 'ru') < 2 && s.bedel < 21;
+  const saveBedel = focus === 'ru' && pathLevel(s, 'ru') < 2 && s.bedel >= 12 && s.bedel < 21;
   if (can(s, 'kin') && s.sheep < 40 && !saveBedel) s = S.doAct(s, 'kin');
   // базар: продать овец под следующий уровень пути, сено на зиму, собаки
   if (focus !== 'none' && se === 2 && free(s) >= 1 && can(s, 'bazaar')) s = S.doAct(s, 'bazaar');

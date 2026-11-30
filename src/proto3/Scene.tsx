@@ -45,6 +45,14 @@ export const SPOT: Record<string, { x: number; y: number; tag: string }> = {
   marry: { x: 380, y: 246, tag: 'сватается' },
   bazaar: { x: 640, y: 256, tag: 'на базаре' },
   event: { x: 200, y: 246, tag: 'в пути' },
+  koshma: { x: 372, y: 418, tag: 'валяет кошму' },
+  up_otara: { x: 545, y: 398, tag: 'берёт барана' },
+  up_tabun: { x: 296, y: 322, tag: 'учит табун' },
+  up_sauda: { x: 600, y: 262, tag: 'у Әліма' },
+  up_ru: { x: 290, y: 372, tag: 'у аксакалов' },
+  bet_caravan: { x: 560, y: 262, tag: 'снаряжает караван' },
+  bet_zimovye: { x: 160, y: 356, tag: 'на съезд биев' },
+  train: { x: 330, y: 304, tag: 'тренирует' },
 };
 export interface Fx { id: number; text: string; x: number; y: number }
 
