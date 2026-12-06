@@ -142,3 +142,4 @@ h3 { font-size: 20px; color: #a3271f; }
 .p3-caravan { animation: p3caravan 14s linear infinite; }
 @keyframes p3caravan { from { translate: 0 0; } to { translate: 160px -6px; opacity: .2; } }
 @media (prefers-reduced-motion: reduce) { .p3-caravan { animation: none; } }
+.p3-choices small.warn { color: #a3271f; }

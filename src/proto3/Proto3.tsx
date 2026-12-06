@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   ACTS, DOG_CAP, DOG_WOLF, FREE_HORSES, GOAL, HAY_PACK, DOG_PRICE, SEASONS, STARTS, TITLES, YEARS, YURT,
   actState, bazaarOpen, choose, doAct, endSeason, eventById, grassText, hayPrice, haySellPrice, herdInfo, horsesPerHerder, horsePrice, newGame, nextSeason,
-  actName, choiceLabel, doneLabel, isSave, sheepBuyPrice, riskIfMore, season, estate, sheepPrice, title, toAct, trade, raidChance, TOI_CAP, toiSlava, tradeWhy, wolfForecast, value, winterForecast, year,
+  actName, choiceLabel, choiceLambCost, doneLabel, lambCost, isSave, sheepBuyPrice, riskIfMore, season, estate, sheepPrice, title, toAct, trade, raidChance, TOI_CAP, toiSlava, tradeWhy, wolfForecast, value, winterForecast, year,
   type Obj, type StartId, type State, type Trade,
 } from './sim';
 import { Person, Scene, SPOT, type Fx } from './Scene';
@@ -207,6 +207,7 @@ function Panel({ s, obj, set, act }: { s: State; obj: Obj; set(s: State): void; 
                 {st.why && !done ? st.why : a.dela ? '1 рука' : 'без руки'}
                 {st.ok && a.dela && risk.sheep > 0 ? <em> · ⚠ {risk.sheep}🐑 без пастуха</em> : null}
                 {st.ok && a.dela && risk.horses > 0 ? <em> · ⚠ {risk.horses}🐎 без табунщика</em> : null}
+                {st.ok && lambCost(s, a.id) > 0 ? <em> · ⚠ ягнят будет на ~{lambCost(s, a.id)} меньше</em> : null}
               </span>
             </button>
           );
@@ -225,6 +226,7 @@ function Bazaar({ s, set }: { s: State; set(s: State): void }) {
   );
   return (
     <div className="p3-bazaar">
+      {season(s) === 0 && <p className="p3-line warn">⚠ Весна: проданная сейчас овца уносит и своего ягнёнка. Продавать выгоднее осенью, когда овцы жирные.</p>}
       <div><span>🐑 {sheepPrice(s)}🪙</span>{b('sellSheep', '−1')}{b('sellSheep', '−5', 5)}{b('buySheep', `+1 · ${sheepBuyPrice(s)}🪙`)}{b('buySheep', '+5', 5)}</div>
       <div><span>🐎 {horsePrice(s)}🪙</span>{b('sellHorse', '−1')}{b('buyHorse', `+1 · ${horsePrice(s) + 6}🪙`)}</div>
       <div><span>🌾 {hayPrice(s)}🪙</span>{b('buyHay', `+${HAY_PACK}🌾`)}{b('sellHay', `−${HAY_PACK}🌾 · +${haySellPrice(s)}🪙`)}</div>
@@ -257,6 +259,7 @@ function EventCard({ s, onChoose, onGo }: { s: State; onChoose(i: number): void;
                 <button key={i} type="button" disabled={!!why} onClick={() => onChoose(i)}>
                   {choiceLabel(s, c)}
                   {why && <small> — {why}</small>}
+                  {!why && choiceLambCost(s, i) > 0 && <small className="warn"> — ⚠ ягнят будет на ~{choiceLambCost(s, i)} меньше</small>}
                 </button>
               );
             })}

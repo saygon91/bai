@@ -379,3 +379,26 @@ describe('оплата скотом и той', () => {
     expect(toiSlava(s, true)).toBe(TOI_CAP);
   });
 });
+
+import { choiceLambCost, lambCost } from './sim';
+
+describe('весенние траты овцами', () => {
+  it('юрта весной уносит ягнят', () => {
+    const s = at('zhylqy', { sheep: 30, yurt: 1, turn: 0, fat: 0.5 });
+    expect(lambCost(s, 'yurt')).toBe(lambsExpected(s) - lambsExpected({ ...s, sheep: 5 }));
+    expect(lambCost(s, 'yurt')).toBeGreaterThan(15);
+  });
+  it('летом ягнят не уносит', () => {
+    const s = at('zhylqy', { sheep: 30, yurt: 1, turn: 1 });
+    expect(lambCost(s, 'yurt')).toBe(0);
+  });
+  it('дело без овец — ноль', () => {
+    const s = at('zhylqy', { sheep: 30, turn: 0 });
+    expect(lambCost(s, 'guard')).toBe(0);
+  });
+  it('выбор в событии весной тоже считается', () => {
+    const s = { ...at('zhylqy', { sheep: 20, turn: 0, phase: 'event' }), event: 'baby' };
+    expect(choiceLambCost(s, 0)).toBeGreaterThan(0); // той стоит 4🐑
+    expect(choiceLambCost(s, 1)).toBe(0);
+  });
+});

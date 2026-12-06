@@ -1025,3 +1025,17 @@ export function isSave(x: unknown): x is State {
   const s = x as Partial<State>;
   return typeof s.turn === 'number' && Array.isArray(s.people) && !!s.phase && !!s.paths && !!s.rel && Array.isArray(s.bets);
 }
+
+// ---------- весенние траты овцами ----------
+/** сколько ягнят унесёт дело: весной ягнята считаются от овец, что остались после дел */
+export function lambCost(s: State, id: string): number {
+  if (season(s) !== 0) return 0;
+  const t = doAct(s, id);
+  return t === s ? 0 : Math.max(0, lambsExpected(s) - lambsExpected(t));
+}
+/** то же для выбора в событии */
+export function choiceLambCost(s: State, i: number): number {
+  if (season(s) !== 0 || !s.event) return 0;
+  const t = choose(s, i);
+  return t === s ? 0 : Math.max(0, lambsExpected(s) - lambsExpected(t));
+}
